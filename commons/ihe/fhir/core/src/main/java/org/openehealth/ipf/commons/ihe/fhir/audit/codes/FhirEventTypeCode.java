@@ -151,7 +151,16 @@ public enum FhirEventTypeCode implements EventType, EnumeratedCodedValue<EventTy
         return fromRestOperationType(operation, null);
     }
 
+    /**
+     * @param operation    RESTful interaction, may be null for requests that could not be mapped to an interaction
+     * @param originalText original text, defaults to the code of the interaction
+     * @return the event type of the RESTful interaction, or null if the interaction is unknown
+     *         (the EventTypeCode of an audit event is optional)
+     */
     public static EventType fromRestOperationType(RestOperationTypeEnum operation, String originalText) {
+        if (operation == null) {
+            return null;
+        }
         return EventType.of(
                 operation.getCode(),
                 RESTFUL_INTERACTION_SYSTEM_NAME,

@@ -445,7 +445,9 @@ public abstract class BaseAuditMessageBuilder<T extends BaseAuditMessageBuilder<
                                                 final List<DicomObjectDescriptionType> dicomDescriptions) {
         final var poit = new ParticipantObjectIdentificationType(objectID, objectIDTypeCode);
 
-        poit.setParticipantObjectName(objectName != null ? objectName : objectID);
+        // CP-2399: a participant object has either a name or a query (xs:choice in the DICOM schema);
+        // fall back to the object ID as name only if there is no query
+        poit.setParticipantObjectName(objectName == null && objectQuery == null ? objectID : objectName);
         poit.setParticipantObjectQuery(objectQuery);
         if (null != objectDetails) {
             objectDetails.stream()
