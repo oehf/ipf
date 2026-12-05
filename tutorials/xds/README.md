@@ -52,6 +52,13 @@ Some behavior worth knowing:
   submission.
 - A document submitted again is registered once, provided it is identical (same patient, hash and size).
   The new submission refers to the registered entry.
+- A submission sent again identically is accepted and changes nothing, so a client may safely retry one
+  whose response it did not receive.
+- A submission may refer to its own entries: replacing a document also deprecates an addendum to it that
+  arrives in the same submission, and the replacement joins a folder the same submission puts the replaced
+  document into.
+- The metadata store shares no objects with requests or responses; a stored entry changes only by a
+  registration.
 - If the registry rejects a Provide and Register, the repository removes the documents it stored for it. A
   document is never overwritten.
 - A retrieval answers each requested document on its own: success, partial success or failure.

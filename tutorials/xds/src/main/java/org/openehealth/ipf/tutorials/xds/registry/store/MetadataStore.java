@@ -34,6 +34,9 @@ import org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries;
  * entry is indexed by the attributes it has of those named by {@link Index}, so that searches need not
  * scan the whole store.
  * <p>
+ * A store shares no entries with its callers: it keeps what it is given, and hands out what it holds, as
+ * entries of its own, so that a stored entry changes only through {@link #register}.
+ * <p>
  * The {@link #search search} takes its filter as a Java predicate, which only an in-memory store can
  * evaluate. A store backed by a database would need the search criteria as data instead, to translate
  * them into its own query language; that is beyond this tutorial.

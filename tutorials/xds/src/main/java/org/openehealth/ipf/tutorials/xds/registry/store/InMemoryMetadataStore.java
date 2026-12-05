@@ -41,7 +41,8 @@ import java.util.Arrays;
 import java.util.stream.Collectors;
 
 /**
- * The metadata of the registry, in memory.
+ * The metadata of the registry, in memory. It keeps copies of what it is given and hands out copies of what
+ * it holds, so that nothing outside can change a stored entry.
  *
  * @author Jens Riemschneider
  */
@@ -82,7 +83,7 @@ public class InMemoryMetadataStore implements MetadataStore {
                 lastUpdateTimes.put(folder, time);
             });
 
-            update.getEntries().forEach(this::add);
+            update.getEntries().stream().map(MetadataEntries::copyOf).forEach(this::add);
             statusChanges.forEach(MetadataEntries::setStatus);
             lastUpdateTimes.forEach(Folder::setLastUpdateTime);
             log.info("Registered {} entries, changed the status of {} and touched {} folders",
@@ -96,7 +97,7 @@ public class InMemoryMetadataStore implements MetadataStore {
     public List<Object> getEntries() {
         lock.readLock().lock();
         try {
-            return List.copyOf(entries);
+            return entries.stream().map(MetadataEntries::copyOf).toList();
         } finally {
             lock.readLock().unlock();
         }
@@ -116,6 +117,7 @@ public class InMemoryMetadataStore implements MetadataStore {
             return entries.stream()
                     .filter(entry -> candidates.map(found -> found.contains(entry)).orElse(true))
                     .filter(filter)
+                    .map(MetadataEntries::copyOf)
                     .toList();
         } finally {
             lock.readLock().unlock();

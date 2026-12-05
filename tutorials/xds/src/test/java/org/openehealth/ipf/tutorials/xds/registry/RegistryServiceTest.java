@@ -23,16 +23,20 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Timestamp;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.ErrorCode;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
+import org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries;
 import org.openehealth.ipf.tutorials.xds.registry.model.MetadataUpdate;
 import org.openehealth.ipf.tutorials.xds.registry.patient.DemoKnownPatients;
 import org.openehealth.ipf.tutorials.xds.registry.store.InMemoryMetadataStore;
 
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
@@ -175,7 +179,9 @@ class RegistryServiceTest {
         var original = first.getDocumentEntries().get(0);
         var folder = first.getFolders().get(0);
         registry.register(first);
-        folder.setLastUpdateTime((String) null);
+        var longAgo = new MetadataUpdate();
+        longAgo.touch(folder.getEntryUuid(), new Timestamp(ZonedDateTime.parse("2000-01-01T00:00:00Z"), Timestamp.Precision.SECOND));
+        store.register(longAgo);
 
         var second = fresh(SampleData.createRegisterDocumentSet());
         second.getFolders().clear();
@@ -186,14 +192,90 @@ class RegistryServiceTest {
         registry.register(second);
 
         var replacement = second.getDocumentEntries().get(0);
-        assertEquals(AvailabilityStatus.DEPRECATED, original.getAvailabilityStatus());
-        assertEquals(AvailabilityStatus.APPROVED, replacement.getAvailabilityStatus());
-        assertNotNull(folder.getLastUpdateTime());
+        assertEquals(AvailabilityStatus.DEPRECATED, stored(DocumentEntry.class, original.getEntryUuid()).getAvailabilityStatus());
+        assertEquals(AvailabilityStatus.APPROVED, stored(DocumentEntry.class, replacement.getEntryUuid()).getAvailabilityStatus());
+        assertTrue(stored(Folder.class, folder.getEntryUuid()).getLastUpdateTime().getDateTime().getYear() > 2000);
         assertTrue(store.getEntries().stream()
                 .filter(Association.class::isInstance)
                 .map(Association.class::cast)
                 .anyMatch(association -> association.getSourceUuid().equals(folder.getEntryUuid())
                         && association.getTargetUuid().equals(replacement.getEntryUuid())));
+    }
+
+    /**
+     * A submission that replaces a document and appends to it at once: the addendum is deprecated with the
+     * document it was added to, although both arrive together.
+     */
+    @Test
+    void aReplacementAlsoDeprecatesAnAddendumOfTheSameSubmission() {
+        var first = SampleData.createRegisterDocumentSet();
+        var original = first.getDocumentEntries().get(0);
+        registry.register(first);
+
+        var second = fresh(SampleData.createRegisterDocumentSet());
+        var addendum = SampleData.createDocumentEntry(second.getSubmissionSet().getPatientId());
+        addendum.setEntryUuid("document02");
+        addendum.setUniqueId("1.2.3." + OIDS.incrementAndGet());
+        second.getDocumentEntries().add(addendum);
+        second.getAssociations().add(new Association(AssociationType.HAS_MEMBER, "addendumInSet",
+                "submissionSet01", "document02"));
+        second.getAssociations().add(new Association(AssociationType.REPLACE, "replaces",
+                "document01", original.getEntryUuid()));
+        second.getAssociations().add(new Association(AssociationType.APPEND, "appends",
+                "document02", original.getEntryUuid()));
+        registry.register(second);
+
+        assertEquals(AvailabilityStatus.DEPRECATED, stored(DocumentEntry.class, original.getEntryUuid()).getAvailabilityStatus());
+        assertEquals(AvailabilityStatus.DEPRECATED, stored(DocumentEntry.class, addendum.getEntryUuid()).getAvailabilityStatus());
+        assertEquals(AvailabilityStatus.APPROVED,
+                stored(DocumentEntry.class, second.getDocumentEntries().get(0).getEntryUuid()).getAvailabilityStatus());
+    }
+
+    /** A replaced document that the same submission puts into a new folder: the replacement joins it. */
+    @Test
+    void aReplacementJoinsAFolderOfTheSameSubmission() {
+        var first = SampleData.createRegisterDocumentSet();
+        var original = first.getDocumentEntries().get(0);
+        registry.register(first);
+
+        var second = fresh(SampleData.createRegisterDocumentSet());
+        // the new folder gets the registered document as member, and the new document replaces it
+        second.getAssociations().removeIf(association -> association.getEntryUuid().equals("docFolderAss"));
+        second.getAssociations().add(new Association(AssociationType.HAS_MEMBER, "originalInFolder",
+                "folder01", original.getEntryUuid()));
+        second.getAssociations().add(new Association(AssociationType.REPLACE, "replaces",
+                "document01", original.getEntryUuid()));
+        registry.register(second);
+
+        var folder = second.getFolders().get(0);
+        var replacement = second.getDocumentEntries().get(0);
+        assertEquals(1, store.getEntries().stream()
+                .filter(Association.class::isInstance)
+                .map(Association.class::cast)
+                .filter(association -> association.getSourceUuid().equals(folder.getEntryUuid())
+                        && association.getTargetUuid().equals(replacement.getEntryUuid()))
+                .count());
+    }
+
+    /** A client that did not receive the response may send the submission again; nothing changes. */
+    @Test
+    void anIdenticalSubmissionSentAgainIsAccepted() {
+        registry.register(withHashAndSize(SampleData.createRegisterDocumentSet()));
+        var registered = store.getEntries();
+
+        assertEquals(Status.SUCCESS, registry.register(withHashAndSize(SampleData.createRegisterDocumentSet())).getStatus());
+
+        assertEquals(registered, store.getEntries());
+    }
+
+    /** Only an identical repeat is accepted; one with anything new is a duplicate submission set. */
+    @Test
+    void aPartlyNewSubmissionWithARegisteredSubmissionSetIsRejected() {
+        registry.register(withHashAndSize(SampleData.createRegisterDocumentSet()));
+
+        var again = withHashAndSize(SampleData.createRegisterDocumentSet());
+        again.getDocumentEntries().get(0).setUniqueId("1.2.3.new");
+        assertDuplicate(again);
     }
 
     /** A deprecated document must not be appended to or transformed any further. */
@@ -222,11 +304,26 @@ class RegistryServiceTest {
         assertEquals(ErrorCode.DUPLICATE_UNIQUE_ID_IN_REGISTRY, exception.getErrorCode());
     }
 
+    private static RegisterDocumentSet withHashAndSize(RegisterDocumentSet register) {
+        register.getDocumentEntries().get(0).setHash("ABCDEF0123456789ABCDEF0123456789ABCDEF01");
+        register.getDocumentEntries().get(0).setSize(100L);
+        return register;
+    }
+
     /** Gives the sample submission unique IDs of its own; its entry UUIDs are symbolic and get replaced. */
     private static RegisterDocumentSet fresh(RegisterDocumentSet register) {
         List.<XDSMetaClass>of(register.getSubmissionSet(), register.getDocumentEntries().get(0), register.getFolders().get(0))
                 .forEach(entry -> entry.setUniqueId("1.2.3." + OIDS.incrementAndGet()));
         return register;
+    }
+
+    /** @return the registered entry with the given UUID, as the store holds it */
+    private <T> T stored(Class<T> type, String entryUuid) {
+        return store.getEntries().stream()
+                .filter(entry -> entryUuid.equals(MetadataEntries.entryUuidOf(entry)))
+                .map(type::cast)
+                .findFirst()
+                .orElseThrow();
     }
 
     private List<DocumentEntry> documentEntries() {

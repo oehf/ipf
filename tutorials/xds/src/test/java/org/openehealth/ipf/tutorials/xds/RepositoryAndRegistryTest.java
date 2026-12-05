@@ -27,6 +27,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.DocumentReference;
+import org.openehealth.ipf.commons.ihe.xds.core.requests.ProvideAndRegisterDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RetrieveDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetAssociationsQuery;
@@ -400,6 +401,36 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         assertEquals(4, associations.stream()
                 .filter(association -> association.getTargetUuid().equals(found.get(0).getEntryUuid()))
                 .count(), associations.toString());
+    }
+
+    /**
+     * A client that did not receive the response may send a Provide and Register again. The repository and
+     * the registry both recognize it, and nothing is stored twice.
+     */
+    @Test
+    void anIdenticalProvideAndRegisterSentAgainSucceeds() {
+        var patient = UUID.randomUUID().toString();
+        var uniqueIds = List.of(newOid(), newOid(), newOid());
+        var first = provide(patient, uniqueIds);
+        assertEquals(Status.SUCCESS, send(iti41, first, Response.class).getStatus());
+
+        var response = send(iti41, provide(patient, uniqueIds), Response.class);
+
+        assertEquals(Status.SUCCESS, response.getStatus(), response.toString());
+        assertEquals(1, findDocuments(first.getSubmissionSet().getPatientId(), APPROVED).size());
+    }
+
+    /** The sample Provide and Register with the given patient and unique IDs of submission set, folder and document. */
+    private static ProvideAndRegisterDocumentSet provide(String patient, List<String> uniqueIds) {
+        var provide = SampleData.createProvideAndRegisterDocumentSet();
+        provide.getSubmissionSet().getPatientId().setId(patient);
+        provide.getSubmissionSet().setUniqueId(uniqueIds.get(0));
+        provide.getFolders().get(0).setUniqueId(uniqueIds.get(1));
+        var document = provide.getDocuments().get(0);
+        document.getDocumentEntry().setUniqueId(uniqueIds.get(2));
+        document.getDocumentEntry().setHash(ContentUtils.sha1(document.getDataHandler()));
+        document.getDocumentEntry().setSize(ContentUtils.size(document.getDataHandler()));
+        return provide;
     }
 
     @Test

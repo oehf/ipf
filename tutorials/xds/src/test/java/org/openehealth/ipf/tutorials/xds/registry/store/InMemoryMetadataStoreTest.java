@@ -20,9 +20,11 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Timestamp;
+import org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries;
 import org.openehealth.ipf.tutorials.xds.registry.model.MetadataUpdate;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -52,9 +54,11 @@ class InMemoryMetadataStoreTest {
         update.touch("urn:uuid:folder", Timestamp.now());
         store.register(update);
 
-        assertEquals(List.of(stored, folder, added), store.getEntries());
-        assertEquals(AvailabilityStatus.DEPRECATED, stored.getAvailabilityStatus());
-        assertNotNull(folder.getLastUpdateTime());
+        var entries = store.getEntries();
+        assertEquals(List.of("urn:uuid:stored", "urn:uuid:folder", "urn:uuid:added"),
+                entries.stream().map(MetadataEntries::entryUuidOf).toList());
+        assertEquals(AvailabilityStatus.DEPRECATED, ((DocumentEntry) entries.get(0)).getAvailabilityStatus());
+        assertNotNull(((Folder) entries.get(1)).getLastUpdateTime());
     }
 
     /** One bad change anywhere in an update, and nothing of it is written. */
@@ -70,7 +74,21 @@ class InMemoryMetadataStoreTest {
 
         assertThrows(IllegalArgumentException.class, () -> store.register(update));
         assertEquals(List.of(stored), store.getEntries());
-        assertEquals(AvailabilityStatus.APPROVED, stored.getAvailabilityStatus());
+        assertEquals(AvailabilityStatus.APPROVED, ((DocumentEntry) store.getEntries().get(0)).getAvailabilityStatus());
+    }
+
+    /** What goes in and what comes out are copies: a stored entry changes only by an update. */
+    @Test
+    void storedEntriesAreNotShared() {
+        var submitted = documentEntry("urn:uuid:stored");
+        store.store(submitted);
+
+        submitted.setAvailabilityStatus(AvailabilityStatus.DEPRECATED);
+        var found = (DocumentEntry) store.search(Map.of(), entry -> true).get(0);
+        assertEquals(AvailabilityStatus.APPROVED, found.getAvailabilityStatus());
+
+        found.setAvailabilityStatus(AvailabilityStatus.DEPRECATED);
+        assertEquals(AvailabilityStatus.APPROVED, ((DocumentEntry) store.getEntries().get(0)).getAvailabilityStatus());
     }
 
     @Test

@@ -18,6 +18,11 @@ package org.openehealth.ipf.tutorials.xds.registry.model;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 
 /**
  * Access to the attributes that all metadata entries have. Document entries, folders and submission sets
@@ -69,6 +74,28 @@ public final class MetadataEntries {
             association.setAvailabilityStatus(status);
         } else {
             throw notAnEntry(entry);
+        }
+    }
+
+    /**
+     * @return a deep copy of the entry, sharing nothing with it -- so that a store does not share its
+     *         entries with the requests they came from or the responses they go to
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T copyOf(T entry) {
+        if (!(entry instanceof XDSMetaClass || entry instanceof Association)) {
+            throw notAnEntry(entry);
+        }
+        try {
+            var bytes = new ByteArrayOutputStream();
+            try (var out = new ObjectOutputStream(bytes)) {
+                out.writeObject(entry);
+            }
+            try (var in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                return (T) in.readObject();
+            }
+        } catch (IOException | ClassNotFoundException e) {
+            throw new IllegalStateException("Cannot copy " + entry, e);
         }
     }
 
