@@ -34,8 +34,7 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
     <camel:camelContext id="camelContext">
         <camel:jmxAgent id="agent" disabled="true" />
         <camel:routeBuilder ref="repositoryRouteBuilder"/>
-        <camel:routeBuilder ref="iti4142RouteBuilder"/>        
-        <camel:routeBuilder ref="iti18RouteBuilder"/>        
+        <camel:routeBuilder ref="registryRouteBuilder"/>
     </camel:camelContext>
     
 	<ipf:globalContext id="globalContext"/>     
@@ -61,10 +60,19 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
 
     <!-- ===== Document registry: ITI-42 and ITI-18 -->
 
-    <bean id="iti4142RouteBuilder"
-        class="org.openehealth.ipf.tutorials.xds.routes.Iti4142RouteBuilder">
+    <bean id="registryRouteBuilder" class="org.openehealth.ipf.tutorials.xds.routes.RegistryRouteBuilder">
+        <property name="registryService" ref="registryService"/>
+        <property name="storedQueryService" ref="storedQueryService"/>
+    </bean>
+
+    <bean id="registryService" class="org.openehealth.ipf.tutorials.xds.registry.RegistryService">
         <property name="metadataStore" ref="dataStore"/>
         <property name="knownPatients" ref="knownPatients"/>
+    </bean>
+
+    <bean id="storedQueryService" class="org.openehealth.ipf.tutorials.xds.registry.StoredQueryService">
+        <property name="metadataStore" ref="dataStore"/>
+        <property name="resultPager" ref="resultPager"/>
     </bean>
 
     <!-- The patients the registry accepts submissions for. A real registry learns them from a patient
@@ -100,12 +108,6 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
                 </property>
             </bean>
         </property>
-    </bean>
-
-    <bean id="iti18RouteBuilder"
-        class="org.openehealth.ipf.tutorials.xds.routes.Iti18RouteBuilder">
-        <property name="metadataStore" ref="dataStore"/>
-        <property name="resultPager" ref="resultPager"/>
     </bean>
 
     <!-- Enforces the policy over the results of a stored query and cuts them to the window the consumer

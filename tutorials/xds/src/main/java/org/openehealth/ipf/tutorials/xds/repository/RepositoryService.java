@@ -38,6 +38,7 @@ import org.openehealth.ipf.tutorials.xds.store.DocumentStore;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet.supportiveBuilderWith;
 
@@ -71,7 +72,7 @@ public class RepositoryService {
     private String repositoryUniqueId = DEFAULT_REPOSITORY_UNIQUE_ID;
 
     /**
-     * What the repository made of a Provide and Register Document Set.
+     * The result of the repository processing a Provide and Register Document Set.
      *
      * @param registration     the Register Document Set to send to the registry
      * @param storedDocuments  the unique IDs of the documents this submission added to the repository, to be
@@ -101,11 +102,10 @@ public class RepositoryService {
 
         var stored = new ArrayList<String>();
         try {
-            for (var document : documents) {
-                if (documentStore.store(document)) {
-                    stored.add(document.getDocumentEntry().getUniqueId());
-                }
-            }
+            stored = documents.stream()
+                .filter(document -> documentStore.store(document))
+                .map(document -> document.getDocumentEntry().getUniqueId())
+                .collect(Collectors.toCollection(ArrayList::new));
         } catch (RuntimeException e) {
             remove(stored);
             throw e;
@@ -137,20 +137,30 @@ public class RepositoryService {
     public RetrievedDocumentSet retrieve(RetrieveDocumentSet request) {
         var documents = new ArrayList<RetrievedDocument>();
         var errors = new ArrayList<ErrorInfo>();
-        for (var reference : request.getDocuments()) {
+        request.getDocuments().forEach(reference -> {
             if (!repositoryUniqueId.equals(reference.getRepositoryUniqueId())) {
                 errors.add(error(ValidationMessage.UNKNOWN_REPOSITORY_ID, reference.getRepositoryUniqueId(), reference));
-                continue;
+                return;
             }
             documentStore.get(reference.getDocumentUniqueId()).ifPresentOrElse(
-                    dataHandler -> documents.add(
-                            new RetrievedDocument(dataHandler, reference, null, null, dataHandler.getContentType())),
-                    () -> errors.add(error(ValidationMessage.DOCUMENT_NOT_FOUND_ERROR, reference.getDocumentUniqueId(), reference)));
-        }
-        var status = errors.isEmpty() ? Status.SUCCESS : documents.isEmpty() ? Status.FAILURE : Status.PARTIAL_SUCCESS;
-        var response = new RetrievedDocumentSet(status, documents);
+                dataHandler -> documents.add(
+                    new RetrievedDocument(dataHandler, reference, null, null, dataHandler.getContentType())),
+                () -> errors.add(error(ValidationMessage.DOCUMENT_NOT_FOUND_ERROR, reference.getDocumentUniqueId(), reference)));
+        });
+        var response = new RetrievedDocumentSet(statusOf(documents, errors), documents);
         response.getErrors().addAll(errors);
         return response;
+    }
+
+    /** Success if every document was found, a partial success if some were, a failure if none was. */
+    private static Status statusOf(List<RetrievedDocument> documents, List<ErrorInfo> errors) {
+        if (errors.isEmpty()) {
+            return Status.SUCCESS;
+        }
+        if (documents.isEmpty()) {
+            return Status.FAILURE;
+        }
+        return Status.PARTIAL_SUCCESS;
     }
 
     /**

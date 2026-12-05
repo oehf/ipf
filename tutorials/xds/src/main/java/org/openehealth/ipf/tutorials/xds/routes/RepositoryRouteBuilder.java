@@ -29,7 +29,9 @@ import org.openehealth.ipf.tutorials.xds.repository.RepositoryService;
 import org.openehealth.ipf.tutorials.xds.repository.RepositoryService.Provided;
 
 import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti41RequestValidator;
+import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti41ResponseValidator;
 import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti43RequestValidator;
+import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti43ResponseValidator;
 
 /**
  * Routes of the document repository: Provide and Register Document Set (ITI-41) and Retrieve Document Set
@@ -72,7 +74,8 @@ public class RepositoryRouteBuilder extends RouteBuilder {
                 .process(removeStoredDocuments())
             .end()
             .process(iti41RequestValidator())
-            .transform().body(ProvideAndRegisterDocumentSet.class, request -> repositoryService.provide(request))
+            .transform().body(ProvideAndRegisterDocumentSet.class, request ->
+                repositoryService.provide(request))
             .setProperty(PROVIDED, body())
             .transform().body(Provided.class, Provided::registration)
             .log(LoggingLevel.INFO, log, "Send to ITI-42 endpoint: " + registryEndpoint)
@@ -82,13 +85,16 @@ public class RepositoryRouteBuilder extends RouteBuilder {
             .choice()
                 .when().body(Response.class, response -> response.getStatus() != Status.SUCCESS)
                     .process(removeStoredDocuments())
-            .end();
+            .end()
+            .process(iti41ResponseValidator());
 
         // Retrieve Document Set
         from("xds-iti43:xds-iti43?features=#loggingFeature")
             .process(iti43RequestValidator())
             .convertBodyTo(RetrieveDocumentSet.class)
-            .transform().body(RetrieveDocumentSet.class, request -> repositoryService.retrieve(request));
+            .transform().body(RetrieveDocumentSet.class, request ->
+                repositoryService.retrieve(request))
+            .process(iti43ResponseValidator());
     }
 
     /** Removes the documents the submission in the {@link #PROVIDED} property stored, if it got that far. */

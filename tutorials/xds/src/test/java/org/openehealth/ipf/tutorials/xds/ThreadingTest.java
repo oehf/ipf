@@ -38,6 +38,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,17 +61,16 @@ class ThreadingTest extends XdsServerTestBase {
 
     @Test
     void concurrentTransactions() throws Exception {
-        var tasks = new ArrayList<Callable<Void>>();
-        for (var round = 0; round < ROUNDS; round++) {
-            tasks.add(task(this::provideAndFind));
-            tasks.add(task(this::registerAndFind));
-            tasks.add(task(this::provideAndRetrieve));
-        }
+        var tasks = IntStream.range(0, ROUNDS)
+                .boxed()
+                .flatMap(round -> Stream.of(task(this::provideAndFind), task(this::registerAndFind), task(this::provideAndRetrieve)))
+                .toList();
 
         var executorService = Executors.newFixedThreadPool(4);
         var failures = new ArrayList<Throwable>();
         var started = System.currentTimeMillis();
         try {
+            // a loop rather than a stream: Future.get throws checked exceptions
             for (var future : executorService.invokeAll(tasks)) {
                 try {
                     future.get(1, TimeUnit.HOURS);

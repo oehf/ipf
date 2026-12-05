@@ -16,22 +16,17 @@
 package org.openehealth.ipf.tutorials.xds.model;
 
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
-import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetByIdQuery;
-import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetByUuidQuery;
-import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetFromDocumentQuery;
-import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetRelatedDocumentsQuery;
 
 import java.util.List;
 import java.util.function.Function;
 
 /**
- * Reads something out of a {@link QueryContext}: a list of the response under construction, an
- * intermediate result, or a query parameter. Searches read their keys through it and collect their
- * results into it.
+ * Reads something out of a {@link QueryContext}, such as a list of the response under construction.
+ * Searches read their keys through it and collect their results into it. The query parameters are read
+ * from the typed query instead, which the stored query service is handed by the query's visitor.
  *
  * @param <T> type of what is read
  * @author Christian Ohr
@@ -40,7 +35,7 @@ import java.util.function.Function;
 @FunctionalInterface
 public interface QueryContextExtractor<T> extends Function<QueryContext, T> {
 
-    // ----- The response lists the searches collect into
+    // The response lists the searches collect into
 
     QueryContextExtractor<List<DocumentEntry>> DOCUMENTS = context ->
         context.getResp().getDocumentEntries();
@@ -50,18 +45,4 @@ public interface QueryContextExtractor<T> extends Function<QueryContext, T> {
         context.getResp().getSubmissionSets();
     QueryContextExtractor<List<Association>> ASSOCIATIONS = context ->
         context.getResp().getAssociations();
-
-    // ----- Query parameters, by the query type that declares them. Reading one from a query that does not
-    //       declare it fails with a ClassCastException, i.e. a query routed to the wrong search.
-
-    QueryContextExtractor<String> UNIQUE_ID = context ->
-        context.query(GetFromDocumentQuery.class).getUniqueId();
-    QueryContextExtractor<String> UUID = context ->
-        context.query(GetFromDocumentQuery.class).getUuid();
-    QueryContextExtractor<List<String>> UNIQUE_IDS = context ->
-        context.query(GetByIdQuery.class).getUniqueIds();
-    QueryContextExtractor<List<String>> UUIDS = context ->
-        context.query(GetByUuidQuery.class).getUuids();
-    QueryContextExtractor<List<AssociationType>> ASSOCIATION_TYPES =
-            context -> context.query(GetRelatedDocumentsQuery.class).getAssociationTypes();
 }

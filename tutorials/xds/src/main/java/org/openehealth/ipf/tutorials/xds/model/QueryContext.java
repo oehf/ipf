@@ -17,22 +17,15 @@ package org.openehealth.ipf.tutorials.xds.model;
 
 import lombok.Getter;
 import lombok.ToString;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.QueryRegistry;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.Query;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.QueryResponse;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 
 /**
- * Message body of the ITI-18 routes while a stored query is being answered.
- * <p>
- * Besides the request and the response under construction, it holds the intermediate results that
- * the multistep queries (GetFoldersForDocument, GetRelatedDocuments, Get...AndContents) collect
- * before they arrive at the objects they return. Each intermediate result has a field of its own, so
- * that the steps of a query can only exchange what is declared here.
+ * A stored query while the registry answers it: the request, the response under construction, and who
+ * the query arrived on behalf of.
  *
  * @author Christian Ohr
  * @since 6.2
@@ -50,24 +43,6 @@ public class QueryContext {
      */
     private final String requestor;
 
-    /** The document entry a GetFoldersForDocument or GetRelatedDocuments query starts from. */
-    private final List<DocumentEntry> doc = new ArrayList<>();
-
-    /** UUIDs of the source objects of the associations found so far. */
-    private final List<String> sources = new ArrayList<>();
-
-    /** UUIDs of the target objects of the associations found so far. */
-    private final List<String> targets = new ArrayList<>();
-
-    /** UUIDs of the members of the folder or submission set a Get...AndContents query asks for. */
-    private final List<String> members = new ArrayList<>();
-
-    /** Documents related to {@link #doc} as the source of an association. */
-    private final List<DocumentEntry> sourceDocs = new ArrayList<>();
-
-    /** Documents related to {@link #doc} as the target of an association. */
-    private final List<DocumentEntry> targetDocs = new ArrayList<>();
-
     public QueryContext(QueryRegistry req, QueryResponse resp, String requestor) {
         this.req = Objects.requireNonNull(req, "req");
         this.resp = Objects.requireNonNull(resp, "resp");
@@ -79,15 +54,5 @@ public class QueryContext {
      */
     public Query query() {
         return req.getQuery();
-    }
-
-    /**
-     * @param type the query type, or a supertype, that declares the parameters the caller reads
-     * @return the stored query of the request
-     * @throws ClassCastException if the query is of another type, which means it was routed to a search
-     *                            for another query
-     */
-    public <Q extends Query> Q query(Class<Q> type) {
-        return type.cast(req.getQuery());
     }
 }

@@ -36,6 +36,7 @@ import org.openehealth.ipf.tutorials.xds.store.InMemoryDataStore;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -196,13 +197,17 @@ class RepositoryServiceTest {
     /** @param repositoryAndDocumentIds pairs of repository and document unique ID */
     private static RetrieveDocumentSet request(String... repositoryAndDocumentIds) {
         var request = new RetrieveDocumentSet();
-        for (var i = 0; i < repositoryAndDocumentIds.length; i += 2) {
-            var reference = new DocumentReference();
-            reference.setRepositoryUniqueId(repositoryAndDocumentIds[i]);
-            reference.setDocumentUniqueId(repositoryAndDocumentIds[i + 1]);
-            request.getDocuments().add(reference);
-        }
+        IntStream.range(0, repositoryAndDocumentIds.length / 2)
+                .mapToObj(pair -> reference(repositoryAndDocumentIds[2 * pair], repositoryAndDocumentIds[2 * pair + 1]))
+                .forEach(request.getDocuments()::add);
         return request;
+    }
+
+    private static DocumentReference reference(String repositoryUniqueId, String documentUniqueId) {
+        var reference = new DocumentReference();
+        reference.setRepositoryUniqueId(repositoryUniqueId);
+        reference.setDocumentUniqueId(documentUniqueId);
+        return reference;
     }
 
     private static List<String> documentUniqueIds(List<RetrievedDocument> documents) {

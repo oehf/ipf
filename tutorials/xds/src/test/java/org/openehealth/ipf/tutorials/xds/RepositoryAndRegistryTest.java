@@ -129,9 +129,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         // the same document, asked for twice, arrives twice
         assertEquals(2, retrieveResponse.getDocuments().size());
         var expectedContents = read(SampleData.createDataHandler());
-        for (var retrieved : retrieveResponse.getDocuments()) {
-            assertEquals(expectedContents, read(retrieved.getDataHandler()));
-        }
+        retrieveResponse.getDocuments().forEach(retrieved -> assertEquals(expectedContents, read(retrieved.getDataHandler())));
     }
 
     /**

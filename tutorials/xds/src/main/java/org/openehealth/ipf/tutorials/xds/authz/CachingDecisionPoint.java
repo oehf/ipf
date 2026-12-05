@@ -20,13 +20,13 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 /**
  * Remembers verdicts, so that the same object is decided once per requestor rather than once per page.
@@ -73,35 +73,30 @@ public class CachingDecisionPoint implements AuthorizationDecisionPoint {
      */
     @Override
     public Set<String> decide(String requestor, List<? extends XDSMetaClass> entries) {
-        var permitted = new HashSet<String>();
-        var misses = new ArrayList<XDSMetaClass>(entries.size());
-
-        for (var entry : entries) {
-            var verdict = verdicts.get(key(requestor, entry.getEntryUuid()));
-            if (verdict == null) {
-                misses.add(entry);
-            } else {
-                hitCount.incrementAndGet();
-                if (verdict) {
-                    permitted.add(entry.getEntryUuid());
-                }
-            }
-        }
+        // each verdict is looked up once, so that an invalidation in between cannot split an entry's answer
+        var lookups = entries.stream()
+                .map(entry -> new Lookup(entry, verdicts.get(key(requestor, entry.getEntryUuid()))))
+                .toList();
+        var misses = lookups.stream().filter(lookup -> lookup.verdict() == null).map(Lookup::entry).toList();
+        hitCount.addAndGet(entries.size() - misses.size());
+        var permitted = lookups.stream()
+                .filter(lookup -> Boolean.TRUE.equals(lookup.verdict()))
+                .map(lookup -> lookup.entry().getEntryUuid())
+                .collect(Collectors.toCollection(HashSet::new));
 
         if (!misses.isEmpty()) {
             var decided = delegate.decide(requestor, misses);
             missCount.addAndGet(misses.size());
-            for (var entry : misses) {
-                var permit = decided.contains(entry.getEntryUuid());
-                verdicts.put(key(requestor, entry.getEntryUuid()), permit);
-                if (permit) {
-                    permitted.add(entry.getEntryUuid());
-                }
-            }
+            misses.forEach(entry -> verdicts.put(key(requestor, entry.getEntryUuid()), decided.contains(entry.getEntryUuid())));
+            misses.stream().map(XDSMetaClass::getEntryUuid).filter(decided::contains).forEach(permitted::add);
         }
 
         log.debug("{} of {} verdicts came from the cache", entries.size() - misses.size(), entries.size());
         return permitted;
+    }
+
+    /** An entry and its cached verdict, or null if there is none. */
+    private record Lookup(XDSMetaClass entry, Boolean verdict) {
     }
 
     /**

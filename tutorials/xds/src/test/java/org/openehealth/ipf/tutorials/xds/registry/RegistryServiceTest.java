@@ -1,0 +1,235 @@
+/*
+ * Copyright 2026 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.openehealth.ipf.tutorials.xds.registry;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.openehealth.ipf.commons.ihe.xds.core.SampleData;
+import org.openehealth.ipf.commons.ihe.xds.core.XdsRuntimeException;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
+import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.ErrorCode;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
+import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
+import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
+import org.openehealth.ipf.tutorials.xds.model.MetadataUpdate;
+import org.openehealth.ipf.tutorials.xds.patient.DemoKnownPatients;
+import org.openehealth.ipf.tutorials.xds.store.InMemoryDataStore;
+
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The registry's side of a Register Document Set, without a route around it.
+ *
+ * @author Christian Ohr
+ */
+class RegistryServiceTest {
+
+    private static final AtomicLong OIDS = new AtomicLong();
+
+    private final InMemoryDataStore store = new InMemoryDataStore();
+    private final RegistryService registry = new RegistryService();
+
+    @BeforeEach
+    void setUp() {
+        registry.setMetadataStore(store);
+    }
+
+    /**
+     * Every entry is registered approved and under a {@code urn:uuid:} entry UUID, and the associations of
+     * the submission follow the symbolic UUIDs to the ones assigned. A new folder gets an update time.
+     */
+    @Test
+    void aSubmissionIsRegisteredWithItsUuidsResolved() {
+        var register = SampleData.createRegisterDocumentSet();
+        var folder = register.getFolders().get(0);
+        folder.setLastUpdateTime((String) null);
+
+        assertEquals(Status.SUCCESS, registry.register(register).getStatus());
+
+        assertEquals(1 + 1 + 1 + 3, store.getEntries().size());
+        var entryUuids = Set.of(register.getSubmissionSet().getEntryUuid(), folder.getEntryUuid(),
+                register.getDocumentEntries().get(0).getEntryUuid());
+        entryUuids.forEach(entryUuid -> assertTrue(entryUuid.startsWith("urn:uuid:"), entryUuid));
+        register.getAssociations().forEach(association -> {
+            assertEquals(AvailabilityStatus.APPROVED, association.getAvailabilityStatus());
+            assertTrue(entryUuids.contains(association.getSourceUuid()), association.toString());
+        });
+        assertEquals(AvailabilityStatus.APPROVED, register.getDocumentEntries().get(0).getAvailabilityStatus());
+        assertNotNull(folder.getLastUpdateTime());
+    }
+
+    @Test
+    void aSubmissionForAnUnknownPatientIsRejected() {
+        var knownPatients = new DemoKnownPatients();
+        knownPatients.setUnknownPatientIds(Set.of("unknown"));
+        registry.setKnownPatients(knownPatients);
+        var register = SampleData.createRegisterDocumentSet();
+        register.getSubmissionSet().getPatientId().setId("unknown");
+
+        assertRejected(ValidationMessage.UNKNOWN_PATIENT_ID, register);
+        assertTrue(store.getEntries().isEmpty());
+    }
+
+    /**
+     * A unique ID identifies one entry across submission sets, folders and document entries, and the
+     * registry takes it only once -- except that a registered document may be submitted again if it is
+     * identical. One that differs gets the more specific error. A rejected submission writes nothing.
+     */
+    @Test
+    void uniqueIdsAndEntryUuidsAlreadyInTheRegistryAreRejected() {
+        var first = SampleData.createRegisterDocumentSet();
+        var registered = first.getDocumentEntries().get(0);
+        registered.setHash("ABCDEF0123456789ABCDEF0123456789ABCDEF01");
+        registered.setSize(100L);
+        registry.register(first);
+        var registeredCount = store.getEntries().size();
+
+        // a submission set or folder may not take a registered unique ID
+        var second = fresh(SampleData.createRegisterDocumentSet());
+        second.getFolders().get(0).setUniqueId(registered.getUniqueId());
+        assertDuplicate(second);
+
+        // nor may a document entry that differs from the registered document
+        second = fresh(SampleData.createRegisterDocumentSet());
+        second.getDocumentEntries().get(0).setUniqueId(registered.getUniqueId());
+        second.getDocumentEntries().get(0).setHash(registered.getHash());
+        second.getDocumentEntries().get(0).setSize(101L);
+        assertRejected(ValidationMessage.DIFFERENT_SIZE_IN_RESUBMISSION, second);
+        second.getDocumentEntries().get(0).setHash("0".repeat(40));
+        assertRejected(ValidationMessage.DIFFERENT_HASH_CODE_IN_RESUBMISSION, second);
+
+        // and an entry UUID the client assigned must be new
+        second = fresh(SampleData.createRegisterDocumentSet());
+        second.getAssociations().get(0).setEntryUuid(first.getAssociations().get(0).getEntryUuid());
+        assertDuplicate(second);
+
+        assertEquals(registeredCount, store.getEntries().size());
+    }
+
+    /**
+     * A document submitted again is not registered twice: the second submission refers to the entry the
+     * first one registered. The hash compares regardless of case, and the entry UUID it was registered with
+     * may come along -- but not for another patient.
+     */
+    @Test
+    void anIdenticalDocumentSubmittedAgainReusesTheRegisteredEntry() {
+        var first = SampleData.createRegisterDocumentSet();
+        var registered = first.getDocumentEntries().get(0);
+        registered.setHash("ABCDEF0123456789ABCDEF0123456789ABCDEF01");
+        registry.register(first);
+
+        var second = fresh(SampleData.createRegisterDocumentSet());
+        var again = second.getDocumentEntries().get(0);
+        again.setUniqueId(registered.getUniqueId());
+        again.setHash(registered.getHash().toLowerCase());
+        // the client refers to the document by the entry UUID it was registered with
+        again.setEntryUuid(registered.getEntryUuid());
+        second.getAssociations().stream()
+                .filter(association -> association.getTargetUuid().equals("document01"))
+                .forEach(association -> association.setTargetUuid(registered.getEntryUuid()));
+        registry.register(second);
+
+        assertEquals(List.of(registered), documentEntries());
+        assertTrue(second.getAssociations().stream()
+                .anyMatch(association -> association.getTargetUuid().equals(registered.getEntryUuid())));
+
+        var third = fresh(SampleData.createRegisterDocumentSet());
+        third.getSubmissionSet().getPatientId().setId("another patient");
+        third.getDocumentEntries().get(0).setUniqueId(registered.getUniqueId());
+        assertDuplicate(third);
+    }
+
+    /**
+     * Replacing a document deprecates it, and the replacement joins the folders of the replaced document,
+     * whose update time is set -- all of it by the store, when the submission is registered.
+     */
+    @Test
+    void aReplacementDeprecatesTheOriginalAndJoinsItsFolders() {
+        var first = SampleData.createRegisterDocumentSet();
+        var original = first.getDocumentEntries().get(0);
+        var folder = first.getFolders().get(0);
+        registry.register(first);
+        folder.setLastUpdateTime((String) null);
+
+        var second = fresh(SampleData.createRegisterDocumentSet());
+        second.getFolders().clear();
+        second.getAssociations().removeIf(association -> !association.getSourceUuid().equals("submissionSet01")
+                || association.getTargetUuid().equals("folder01"));
+        second.getAssociations().add(new Association(AssociationType.REPLACE, "replaces",
+                "document01", original.getEntryUuid()));
+        registry.register(second);
+
+        var replacement = second.getDocumentEntries().get(0);
+        assertEquals(AvailabilityStatus.DEPRECATED, original.getAvailabilityStatus());
+        assertEquals(AvailabilityStatus.APPROVED, replacement.getAvailabilityStatus());
+        assertNotNull(folder.getLastUpdateTime());
+        assertTrue(store.getEntries().stream()
+                .filter(Association.class::isInstance)
+                .map(Association.class::cast)
+                .anyMatch(association -> association.getSourceUuid().equals(folder.getEntryUuid())
+                        && association.getTargetUuid().equals(replacement.getEntryUuid())));
+    }
+
+    /** A deprecated document must not be appended to or transformed any further. */
+    @Test
+    void aDeprecatedDocumentCannotBeAppendedTo() {
+        var first = SampleData.createRegisterDocumentSet();
+        var original = first.getDocumentEntries().get(0);
+        registry.register(first);
+        var deprecation = new MetadataUpdate();
+        deprecation.changeStatus(original.getEntryUuid(), AvailabilityStatus.DEPRECATED);
+        store.register(deprecation);
+
+        var second = fresh(SampleData.createRegisterDocumentSet());
+        second.getAssociations().add(new Association(AssociationType.APPEND, "appends",
+                "document01", original.getEntryUuid()));
+        assertRejected(ValidationMessage.DEPRECATED_OBJ_CANNOT_BE_TRANSFORMED, second);
+    }
+
+    private void assertRejected(ValidationMessage expected, RegisterDocumentSet register) {
+        var exception = assertThrows(XDSMetaDataException.class, () -> registry.register(register));
+        assertEquals(expected, exception.getValidationMessage());
+    }
+
+    private void assertDuplicate(RegisterDocumentSet register) {
+        var exception = assertThrows(XdsRuntimeException.class, () -> registry.register(register));
+        assertEquals(ErrorCode.DUPLICATE_UNIQUE_ID_IN_REGISTRY, exception.getErrorCode());
+    }
+
+    /** Gives the sample submission unique IDs of its own; its entry UUIDs are symbolic and get replaced. */
+    private static RegisterDocumentSet fresh(RegisterDocumentSet register) {
+        List.<XDSMetaClass>of(register.getSubmissionSet(), register.getDocumentEntries().get(0), register.getFolders().get(0))
+                .forEach(entry -> entry.setUniqueId("1.2.3." + OIDS.incrementAndGet()));
+        return register;
+    }
+
+    private List<DocumentEntry> documentEntries() {
+        return store.getEntries().stream().filter(DocumentEntry.class::isInstance).map(DocumentEntry.class::cast).toList();
+    }
+}

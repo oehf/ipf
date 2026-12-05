@@ -16,42 +16,27 @@
 package org.openehealth.ipf.tutorials.xds.model;
 
 import lombok.Getter;
-import lombok.Setter;
 import lombok.ToString;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.Document;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
- * Message body of the ITI-41 and ITI-42 routes while a submission is being validated and stored.
- * <p>
- * ITI-41 (Provide and Register) and ITI-42 (Register) submit the same metadata, except that ITI-41 also
- * carries the documents themselves. The two request classes share no common type, so the context holds
- * the parts of the submission instead of the request.
- * <p>
- * Most routes split the submission and handle one {@link #getEntry() entry} at a time. Each split part
- * gets its own context from {@link #withEntry(Object)}. It shares the submission, the UUID map and the
- * {@link #getUpdate() update} with its parent, but starts with empty intermediate results, so that the parts of a split cannot see what their siblings
- * found.
+ * A submission while the registry processes it: the submitted entries, the entry UUIDs they are
+ * registered under, and the changes the submission makes to the registry.
  *
  * @author Christian Ohr
  * @since 6.2
  */
 @Getter
-@ToString(of = {"submissionSet", "entry"})
+@ToString(of = "submissionSet")
 public class SubmissionContext {
-
-    // ----- The submission, shared by all contexts derived from it
 
     private final SubmissionSet submissionSet;
     private final List<Folder> folders;
@@ -59,111 +44,29 @@ public class SubmissionContext {
     private final List<Association> associations;
 
     /**
-     * Maps symbolic entry UUIDs of the submission to the {@code urn:uuid:} UUIDs they are stored under,
-     * so that associations can be redirected to the stored entries. Shared by all split parts.
+     * Maps the entry UUIDs of the submission to the {@code urn:uuid:} UUIDs they are registered under, so
+     * that associations can be redirected to the registered entries: a symbolic entry UUID to the UUID
+     * assigned to it, and the entry UUID of a document submitted again to that of its registered entry.
      */
-    private final Map<String, String> uuidMap;
+    private final Map<String, String> uuidMap = new HashMap<>();
 
-    /**
-     * The changes the submission makes to the registry, written at its end. Shared by all split parts, each
-     * of which adds what it found.
-     */
-    private final MetadataUpdate update;
+    /** The changes the submission makes to the registry, written at its end. */
+    private final MetadataUpdate update = new MetadataUpdate();
 
-    // ----- Per split part
-
-    /**
-     * The object this split part handles: a {@link Document}, {@link DocumentEntry}, {@link Folder},
-     * {@link SubmissionSet} or {@link Association}, depending on the route. Routes may replace it, for
-     * example by the entry of a document.
-     */
-    @Setter
-    private Object entry;
-
-    /**
-     * The "replace" association whose target's folder memberships are being copied. This is the only
-     * intermediate result that {@link #withEntry(Object)} carries into the split parts, because each part
-     * adds the replacing document to one of those folders.
-     */
-    @Setter
-    private Association replacingAssociation;
-
-    // ----- Intermediate search results, fresh for every split part
-
-    /** Deprecated documents an APPEND or TRANSFORM association of the submission points to. */
-    private final List<DocumentEntry> deprecatedDocs = new ArrayList<>();
-
-    /** Stored documents and folders referenced by the submission that belong to another patient. */
-    private final List<XDSMetaClass> otherPatientsEntries = new ArrayList<>();
-
-    /** UUIDs of the folders the document replaced by {@link #getEntry()} is a member of. */
-    private final List<String> containers = new ArrayList<>();
-
-    /** The folders whose UUIDs are in {@link #getContainers()}. */
-    private final List<Folder> foldersContainingTarget = new ArrayList<>();
-
-    /** The documents replaced by the association in {@link #getEntry()}. */
-    private final List<DocumentEntry> targetDocs = new ArrayList<>();
-
-    /** UUIDs of documents that transform or append the deprecated document in {@link #getEntry()}. */
-    private final List<String> targetUuidsOfDeprecated = new ArrayList<>();
-
-    /** The documents whose UUIDs are in {@link #getTargetUuidsOfDeprecated()}. */
-    private final List<DocumentEntry> targetsOfDeprecated = new ArrayList<>();
-
-    /** Stored folders that are the source of the association in {@link #getEntry()}. */
-    private final List<Folder> relatedFolders = new ArrayList<>();
-
-    private SubmissionContext(SubmissionSet submissionSet,
-                              List<Folder> folders,
-                              List<DocumentEntry> documentEntries,
-                              List<Association> associations,
-                              Map<String, String> uuidMap,
-                              MetadataUpdate update,
-                              Object entry,
-                              Association replacingAssociation) {
+    private SubmissionContext(SubmissionSet submissionSet, List<Folder> folders,
+                              List<DocumentEntry> documentEntries, List<Association> associations) {
         this.submissionSet = submissionSet;
-        this.folders = Objects.requireNonNull(folders, "folders");
-        this.documentEntries = Objects.requireNonNull(documentEntries, "documentEntries");
-        this.associations = Objects.requireNonNull(associations, "associations");
-        this.uuidMap = uuidMap;
-        this.update = update;
-        this.entry = entry;
-        this.replacingAssociation = replacingAssociation;
+        this.folders = folders;
+        this.documentEntries = documentEntries;
+        this.associations = associations;
     }
 
     /**
-     * @param request an ITI-42 request
+     * @param request a Register Document Set
      * @return the context of the submission in the request
      */
     public static SubmissionContext of(RegisterDocumentSet request) {
-        return new SubmissionContext(
-                request.getSubmissionSet(),
-                request.getFolders(),
-                request.getDocumentEntries(),
-                request.getAssociations(),
-                new HashMap<>(),
-                new MetadataUpdate(),
-                null,
-                null);
-    }
-
-    /**
-     * @param entry the object a split part handles
-     * @return a context for that split part, sharing the submission, the UUID map and the update with
-     *         this one
-     */
-    public SubmissionContext withEntry(Object entry) {
-        return new SubmissionContext(submissionSet, folders, documentEntries, associations,
-                uuidMap, update, entry, replacingAssociation);
-    }
-
-    /**
-     * @param type the type the current route expects the entry to have
-     * @return the entry of this split part
-     * @throws ClassCastException if the entry has another type, which means a route was wired wrongly
-     */
-    public <T> T entry(Class<T> type) {
-        return type.cast(entry);
+        return new SubmissionContext(request.getSubmissionSet(), request.getFolders(),
+                request.getDocumentEntries(), request.getAssociations());
     }
 }

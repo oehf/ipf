@@ -147,19 +147,14 @@ public class AuthorizedPager {
             decided += block.size();
             permitsSeen += permitted.size();
 
-            for (var entry : block) {
-                if (!permitted.contains(entry.getEntryUuid())) {
-                    continue;
-                }
-                if (skipped < startIndex) {
-                    skipped++;
-                    continue;
-                }
-                collected.add(entry);
-                if (maxResults != null && collected.size() == maxResults) {
-                    break;
-                }
-            }
+            // the permitted entries of the block skip what is left of the prefix, then fill the window
+            var permittedEntries = block.stream().filter(entry -> permitted.contains(entry.getEntryUuid())).toList();
+            var toSkip = Math.min(startIndex - skipped, permittedEntries.size());
+            skipped += toSkip;
+            permittedEntries.stream()
+                    .skip(toSkip)
+                    .limit(maxResults != null ? maxResults - collected.size() : Long.MAX_VALUE)
+                    .forEach(collected::add);
         }
 
         return new Page<>(collected, !stream.hasNext(), skipped, decided);
@@ -193,16 +188,11 @@ public class AuthorizedPager {
      *         stream", or 0 once the ladder is spent, leaving the estimate to carry on alone
      */
     private int prefetch(int decided, int window) {
-        for (var threshold : prefetchThresholds) {
-            if (threshold < 0) {
-                return UNBOUNDED;
-            }
-            var target = Math.max(threshold, window);
-            if (target > decided) {
-                return target - decided;
-            }
-        }
-        return 0;
+        return prefetchThresholds.stream()
+                .filter(threshold -> threshold < 0 || Math.max(threshold, window) > decided)
+                .findFirst()
+                .map(threshold -> threshold < 0 ? UNBOUNDED : Math.max(threshold, window) - decided)
+                .orElse(0);
     }
 
     /**

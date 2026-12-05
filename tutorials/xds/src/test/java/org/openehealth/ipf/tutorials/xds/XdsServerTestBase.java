@@ -180,32 +180,32 @@ public abstract class XdsServerTestBase extends StandardTestContainer {
     protected Identifiable registerThreeDocuments(Consumer<DocumentEntry> customizer) {
         var sharedPatientId = UUID.randomUUID().toString();
         var prefix = newOid() + ".";
-        for (var uniqueId : List.of("2.2.2", "3.3.3", "1.1.1")) {
+        List.of("2.2.2", "3.3.3", "1.1.1").forEach(uniqueId -> {
             var register = SampleData.createRegisterDocumentSet();
             var docEntry = register.getDocumentEntries().get(0);
 
             // every entry needs its own identity, and the associations have to follow it. Unique ids are
             // OIDs, so they cannot simply be UUIDs like the entry uuids are.
             var newUuids = new HashMap<String, String>();
-            for (XDSMetaClass entry : List.of(register.getSubmissionSet(), docEntry, register.getFolders().get(0))) {
+            List.<XDSMetaClass>of(register.getSubmissionSet(), docEntry, register.getFolders().get(0)).forEach(entry -> {
                 var fresh = "urn:uuid:" + UUID.randomUUID();
                 newUuids.put(entry.getEntryUuid(), fresh);
                 entry.setEntryUuid(fresh);
                 entry.setUniqueId(newOid());
                 entry.getPatientId().setId(sharedPatientId);
-            }
-            for (var association : register.getAssociations()) {
+            });
+            register.getAssociations().forEach(association -> {
                 association.setSourceUuid(newUuids.getOrDefault(association.getSourceUuid(), association.getSourceUuid()));
                 association.setTargetUuid(newUuids.getOrDefault(association.getTargetUuid(), association.getTargetUuid()));
                 association.setEntryUuid("urn:uuid:" + UUID.randomUUID());
-            }
+            });
             docEntry.setUniqueId(uniqueId);
             customizer.accept(docEntry);
             docEntry.setUniqueId(prefix + docEntry.getUniqueId());
 
             var response = send(iti42, register, Response.class);
             assertEquals(Status.SUCCESS, response.getStatus(), response.toString());
-        }
+        });
         return patient(sharedPatientId);
     }
 

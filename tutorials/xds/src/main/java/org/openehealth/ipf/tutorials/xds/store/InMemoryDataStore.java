@@ -43,6 +43,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Predicate;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 
 /**
  * A simple in-memory store, serving as the {@link MetadataStore} of the registry and the
@@ -68,9 +70,7 @@ public class InMemoryDataStore implements MetadataStore, DocumentStore {
     private final ReadWriteLock lock = new ReentrantReadWriteLock();
 
     public InMemoryDataStore() {
-        for (var index : Index.values()) {
-            indexes.put(index, new HashMap<>());
-        }
+        Arrays.stream(Index.values()).forEach(index -> indexes.put(index, new HashMap<>()));
     }
 
     // ----- DocumentStore
@@ -107,11 +107,12 @@ public class InMemoryDataStore implements MetadataStore, DocumentStore {
         lock.writeLock().lock();
         try {
             // Check everything before changing anything, so that a bad update leaves the store as it was
-            for (var entry : update.getEntries()) {
-                if (!(entry instanceof XDSMetaClass || entry instanceof Association)) {
-                    throw new IllegalArgumentException("Not a metadata entry: " + entry);
-                }
-            }
+            update.getEntries().stream()
+                    .filter(entry -> !(entry instanceof XDSMetaClass || entry instanceof Association))
+                    .findFirst()
+                    .ifPresent(entry -> {
+                        throw new IllegalArgumentException("Not a metadata entry: " + entry);
+                    });
             var statusChanges = new IdentityHashMap<Object, AvailabilityStatus>();
             update.getStatusChanges().forEach((entryUuid, status) -> statusChanges.put(existing(entryUuid), status));
             var lastUpdateTimes = new IdentityHashMap<Folder, Timestamp>();
@@ -146,23 +147,15 @@ public class InMemoryDataStore implements MetadataStore, DocumentStore {
     public List<Object> search(Map<Index, ? extends Collection<?>> keys, Predicate<Object> filter) {
         lock.readLock().lock();
         try {
-            Set<Object> indexed = null;
-            for (var lookup : keys.entrySet()) {
-                var found = identitySet();
-                for (var key : lookup.getValue()) {
-                    if (key != null) {
-                        found.addAll(indexes.get(lookup.getKey()).getOrDefault(key, List.of()));
-                    }
-                }
-                if (indexed == null) {
-                    indexed = found;
-                } else {
-                    indexed.retainAll(found);
-                }
-            }
-            var candidates = indexed;
+            // the entries found in every index looked up; without a lookup, every entry is a candidate
+            var candidates = keys.entrySet().stream()
+                    .map(lookup -> indexed(lookup.getKey(), lookup.getValue()))
+                    .reduce((found, alsoFound) -> {
+                        found.retainAll(alsoFound);
+                        return found;
+                    });
             return entries.stream()
-                    .filter(entry -> candidates == null || candidates.contains(entry))
+                    .filter(entry -> candidates.map(found -> found.contains(entry)).orElse(true))
                     .filter(filter)
                     .toList();
         } finally {
@@ -189,6 +182,14 @@ public class InMemoryDataStore implements MetadataStore, DocumentStore {
             throw new IllegalArgumentException("No entry with UUID " + entryUuid);
         }
         return found.get(0);
+    }
+
+    /** @return the entries found in the index under any of the keys; the lock must be held */
+    private Set<Object> indexed(Index index, Collection<?> keys) {
+        return keys.stream()
+                .filter(Objects::nonNull)
+                .flatMap(key -> indexes.get(index).getOrDefault(key, List.of()).stream())
+                .collect(Collectors.toCollection(InMemoryDataStore::identitySet));
     }
 
     private static Set<Object> identitySet() {

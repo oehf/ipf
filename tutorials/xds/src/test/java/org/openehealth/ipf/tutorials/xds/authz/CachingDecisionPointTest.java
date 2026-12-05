@@ -18,8 +18,9 @@ package org.openehealth.ipf.tutorials.xds.authz;
 import org.junit.jupiter.api.Test;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -128,11 +129,11 @@ class CachingDecisionPointTest {
      */
     private Walk walk(AuthorizedPager pager) {
         policy.reset();
-        var collected = new ArrayList<String>();
-        for (var page = 0; page < PAGES; page++) {
-            pager.fill("anyone", entries.iterator(), page * PAGE_SIZE, PAGE_SIZE).getEntries()
-                    .forEach(entry -> collected.add(entry.getEntryUuid()));
-        }
+        var collected = IntStream.range(0, PAGES)
+                .boxed()
+                .flatMap(page -> pager.fill("anyone", entries.iterator(), page * PAGE_SIZE, PAGE_SIZE).getEntries().stream())
+                .map(XDSMetaClass::getEntryUuid)
+                .toList();
         return new Walk(collected, policy.getDecisions());
     }
 

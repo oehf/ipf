@@ -58,7 +58,7 @@ import static org.openehealth.ipf.tutorials.xds.model.MetadataEntries.statusOf;
  * }</pre>
  * All parameters of the search are read from the context when the search runs, and the results are added
  * to the collection that {@link #into} names, skipping those already in it. That lets several searches
- * collect into the same collection.
+ * collect into the same collection. {@link #find} returns them instead, for an intermediate result.
  * <p>
  * A search knows nothing about Camel. A route runs it on the context in its message body, which is the
  * route builder's business.
@@ -188,7 +188,7 @@ public final class Search<C, E, R> implements Consumer<C> {
     }
 
     /** Associations of one of the given types; all associations if there are none. */
-    public Search<C, E, R> types(Function<? super C, ? extends Collection<AssociationType>> types) {
+    public Search<C, E, R> byTypes(Function<? super C, ? extends Collection<AssociationType>> types) {
         requireType(Association.class, "types");
         return filter((entry, context) ->
                 contains(types.apply(context), ((Association) entry).getAssociationType()));
@@ -244,7 +244,7 @@ public final class Search<C, E, R> implements Consumer<C> {
     }
 
     /**
-     * Runs the search on the given context.
+     * Runs the search on the given context, adding its results to the collection {@link #into} names.
      *
      * @throws IllegalStateException if {@link #into} was not called
      */
@@ -253,7 +253,22 @@ public final class Search<C, E, R> implements Consumer<C> {
         if (into == null) {
             throw new IllegalStateException("Search for " + result + " does not say where to put its results");
         }
+        collect(context, into.apply(context));
+    }
 
+    /**
+     * Runs the search on the given context, without collecting into it: for an intermediate result that
+     * the caller only needs to run the next search.
+     *
+     * @return the results, each one once, in the order the store holds them
+     */
+    public List<R> find(C context) {
+        var results = new ArrayList<R>();
+        collect(context, results);
+        return results;
+    }
+
+    private void collect(C context, Collection<? super R> collected) {
         var lookups = new EnumMap<Index, Collection<?>>(Index.class);
         keys.forEach((index, key) -> {
             var value = key.apply(context);
@@ -264,13 +279,11 @@ public final class Search<C, E, R> implements Consumer<C> {
 
         var found = store.search(lookups, entry -> result.isOfType(entry) && matches(result.cast(entry), context));
 
-        var collected = into.apply(context);
-        for (var entry : found) {
-            var item = result.extractFrom(result.cast(entry));
-            if (!collected.contains(item)) {
-                collected.add(item);
-            }
-        }
+        found.stream()
+                .map(entry -> result.extractFrom(result.cast(entry)))
+                .distinct()
+                .filter(item -> !collected.contains(item))
+                .forEach(collected::add);
     }
 
     private boolean matches(E entry, C context) {

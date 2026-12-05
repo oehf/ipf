@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import org.openehealth.ipf.tutorials.xds.model.MetadataEntries;
 
 /**
  * The metadata of the registry: document entries, folders, submission sets and associations.
@@ -48,7 +49,7 @@ public interface MetadataStore {
      * not in that index.
      */
     enum Index {
-        ENTRY_UUID(entry -> entry instanceof XDSMetaClass meta ? meta.getEntryUuid() : (entry instanceof Association association ? association.getEntryUuid() : null)),
+        ENTRY_UUID(MetadataEntries::entryUuidOf),
         UNIQUE_ID(entry -> entry instanceof XDSMetaClass meta ? meta.getUniqueId() : null),
         PATIENT_ID(entry -> entry instanceof XDSMetaClass meta ? meta.getPatientId() : null),
         SOURCE_UUID(entry -> entry instanceof Association association ? association.getSourceUuid() : null),
