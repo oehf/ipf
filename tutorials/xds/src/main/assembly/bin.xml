@@ -26,13 +26,6 @@
                 <include>keystore</include>
             </includes>
         </fileSet>
-        <fileSet>
-            <directory>src/test/resources</directory>
-            <outputDirectory>conf</outputDirectory>
-            <includes>
-                <include>log4j.xml</include>
-            </includes>
-        </fileSet>
     </fileSets>
     <dependencySets>
         <dependencySet>

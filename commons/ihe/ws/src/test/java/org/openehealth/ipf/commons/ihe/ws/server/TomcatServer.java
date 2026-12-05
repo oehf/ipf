@@ -28,6 +28,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.context.ContextLoaderListener;
 
+import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -91,7 +92,7 @@ public class TomcatServer extends ServletServer {
             // Tomcat no longer accepts keystoreFile & co. as connector attributes; TLS is configured
             // per SSLHostConfig, and the connector refuses to start without one
             var sslHostConfig = new SSLHostConfig();
-            sslHostConfig.setTruststoreFile(getTruststoreFile());
+            sslHostConfig.setTruststoreFile(absolute(getTruststoreFile()));
             sslHostConfig.setTruststorePassword(getTruststorePass());
             if (getClientAuthType() == ClientAuthType.MUST) {
                 sslHostConfig.setCertificateVerification("required");
@@ -99,7 +100,7 @@ public class TomcatServer extends ServletServer {
                 sslHostConfig.setCertificateVerification("optional");
             }
             var certificate = new SSLHostConfigCertificate(sslHostConfig, SSLHostConfigCertificate.Type.UNDEFINED);
-            certificate.setCertificateKeystoreFile(getKeystoreFile());
+            certificate.setCertificateKeystoreFile(absolute(getKeystoreFile()));
             certificate.setCertificateKeystorePassword(getKeystorePass());
             sslHostConfig.addCertificate(certificate);
             connector.addSslHostConfig(sslHostConfig);
@@ -112,6 +113,14 @@ public class TomcatServer extends ServletServer {
         } catch (Exception e) {
             throw new AssertionError(e);
         }
+    }
+
+    /**
+     * Tomcat resolves a relative path against its own base directory, not the working directory as the
+     * other servers do, so a relative store file is made absolute here.
+     */
+    private static String absolute(String file) {
+        return file == null ? null : new File(file).getAbsolutePath();
     }
 
     @Override

@@ -17,7 +17,6 @@ package org.openehealth.ipf.tutorials.xds;
 
 import jakarta.activation.DataHandler;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.DocumentReference;
@@ -52,7 +51,6 @@ import static org.openehealth.ipf.commons.ihe.xds.core.responses.Status.SUCCESS;
  * @author Jens Riemschneider
  */
 @Slf4j
-@Disabled("Takes a while; run it when touching the store or the routes")
 class ThreadingTest extends XdsServerTestBase {
 
     private static final int ROUNDS = 500;
