@@ -18,18 +18,14 @@ package org.openehealth.ipf.tutorials.xds.routes;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.camel.LoggingLevel;
-import org.apache.camel.Processor;
 import org.apache.camel.builder.RouteBuilder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Document;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
-import org.openehealth.ipf.commons.ihe.xds.core.requests.ProvideAndRegisterDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
-import org.openehealth.ipf.tutorials.xds.store.DocumentStore;
 import org.openehealth.ipf.tutorials.xds.store.MetadataStore;
 import org.openehealth.ipf.tutorials.xds.search.Search;
 import org.openehealth.ipf.tutorials.xds.search.SearchResult;
@@ -46,10 +42,8 @@ import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType.
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType.TRANSFORM;
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus.APPROVED;
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus.DEPRECATED;
-import static org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet.supportiveBuilderWith;
 import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.DEPRECATED_OBJ_CANNOT_BE_TRANSFORMED;
 import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.FOLDER_PATIENT_ID_WRONG;
-import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti41RequestValidator;
 import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti42RequestValidator;
 import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.entries;
 import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.fail;
@@ -58,10 +52,8 @@ import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.check
 import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.checkUniqueIn;
 import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.isRegisteredIn;
 import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.registerIn;
-import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.removeStoredDocumentsFrom;
 import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.reuseRegisteredIn;
 import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.status;
-import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.storeDocumentIn;
 import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_ASSOCIATION_SOURCE;
 import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_DOCUMENT_ENTRY;
 import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_FOLDER;
@@ -77,21 +69,9 @@ import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_FOLDER;
 @Slf4j
 public class Iti4142RouteBuilder extends RouteBuilder {
 
-    /**
-     * The registry the repository forwards ITI-41 submissions to as ITI-42 requests. This tutorial is
-     * repository and registry in one, so by default it is the ITI-42 endpoint of this very server; a
-     * repository that serves a separate registry points it there.
-     */
-    @Getter @Setter
-    private String registryEndpoint = "xds-iti42://localhost:9091/xds-iti42?features=#loggingFeature";
-
     /** The metadata of the registry. */
     @Getter @Setter
     private MetadataStore metadataStore;
-
-    /** The documents of the repository. */
-    @Getter @Setter
-    private DocumentStore documentStore;
 
     /**
      * The patients the registry accepts submissions for. Defaulted so that the route works unconfigured; a
@@ -104,52 +84,9 @@ public class Iti4142RouteBuilder extends RouteBuilder {
         return Search.search(result, metadataStore);
     }
 
-    /**
-     * The exchange property holding the submission while the repository forwards it to the registry, so
-     * that its documents can be removed again if the registry rejects it.
-     */
-    private static final String SUBMISSION = "xdsTutorialSubmission";
-
     @Override
     public void configure() {
         errorHandler(noErrorHandler());
-
-        // Entry point for Provide and Register Document Set
-        from("xds-iti41:xds-iti41?features=#loggingFeature")
-            // The documents are stored before the registry has accepted the submission, so whatever goes
-            // wrong from here on must take them out again. The exception still fails the transaction.
-            .onException(Exception.class)
-                .process(removeStoredDocuments())
-            .end()
-            // Validate and convert the request
-            .process(iti41RequestValidator())
-            .transform().body(ProvideAndRegisterDocumentSet.class, SubmissionContext::of)
-            // Make the dataHandlers re-readable
-            .to("direct:makeDocsReReadable")
-            // Further validation based on the registry content
-            .to("direct:checkForAssociationToDeprecatedObject",
-                "direct:checkPatientIds",
-                "direct:checkHashAndSize")
-            // Store the documents first: a document without metadata is invisible, while metadata
-            // pointing to a missing document would break retrieval
-            .to("direct:storeDocs")
-            .to("direct:updateDocEntriesFromProvide")
-            .setProperty(SUBMISSION, body())
-            .log(LoggingLevel.INFO, log, "Transform to RegisterDocumentSetRequest")
-            // Transform to ITI-42 RegisterDocumentSet Request
-            .transform().body(SubmissionContext.class, context -> supportiveBuilderWith(context.getSubmissionSet())
-                    .withDocuments(context.getDocumentEntries())
-                    .withFolders(context.getFolders())
-                    .withAssociations(context.getAssociations())
-                    .build())
-            .log(LoggingLevel.INFO, log, "Send to ITI-42 endpoint: " + registryEndpoint)
-            .to(registryEndpoint)
-            // A rejection by the registry arrives as a response, not as an exception, and is passed on
-            // to the consumer as it is -- after the documents of the rejected submission are removed
-            .choice()
-                .when().body(Response.class, response -> response.getStatus() != Status.SUCCESS)
-                    .process(removeStoredDocuments())
-            .end();
 
         // Entry point for Register Document Set
         from("xds-iti42:xds-iti42?features=#loggingFeature")
@@ -201,28 +138,6 @@ public class Iti4142RouteBuilder extends RouteBuilder {
                     .into(SubmissionContext::getOtherPatientsEntries)))
             .split(entries(SubmissionContext::getOtherPatientsEntries))
             .process(fail(FOLDER_PATIENT_ID_WRONG));
-
-        // Document submissions that specify a size and hash must have correct values
-        from("direct:checkHashAndSize")
-            .split(entries(SubmissionContext::getDocuments))
-            .process(withSubmission(SubmissionSteps::checkHashAndSize));
-
-        // Make documents re-readable, otherwise we lose the content of the stream after the first read
-        from("direct:makeDocsReReadable")
-            .split(entries(SubmissionContext::getDocuments))
-            .process(withSubmission(SubmissionSteps::makeContentReReadable));
-
-        // Put all documents in the store
-        from("direct:storeDocs")
-            .split(entries(SubmissionContext::getDocuments))
-            .process(withSubmission(storeDocumentIn(documentStore)));
-
-        // calculate hash + size
-        from("direct:updateDocEntriesFromProvide")
-            .split(entries(SubmissionContext::getDocuments))
-            // Calculate some additional meta data values
-            .process(withSubmission(SubmissionSteps::updateWithRepositoryData))
-            .process(withSubmission(context -> context.setEntry(context.entry(Document.class).getDocumentEntry())));
 
         // Add all document entries
         from("direct:prepareDocEntries")
@@ -323,19 +238,5 @@ public class Iti4142RouteBuilder extends RouteBuilder {
                     .into(SubmissionContext::getRelatedFolders)))
             .split(entries(SubmissionContext::getRelatedFolders))
             .process(withSubmission(SubmissionSteps::touch));
-    }
-
-    /** Removes the documents the submission in the {@link #SUBMISSION} property stored, if it got that far. */
-    private Processor removeStoredDocuments() {
-        var remove = removeStoredDocumentsFrom(documentStore);
-        return exchange -> {
-            var context = exchange.getProperty(SUBMISSION, SubmissionContext.class);
-            if (context == null && exchange.getIn().getBody() instanceof SubmissionContext body) {
-                context = body;
-            }
-            if (context != null) {
-                remove.accept(context);
-            }
-        };
     }
 }

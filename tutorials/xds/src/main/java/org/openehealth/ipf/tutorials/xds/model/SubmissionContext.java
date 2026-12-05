@@ -24,7 +24,6 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
-import org.openehealth.ipf.commons.ihe.xds.core.requests.ProvideAndRegisterDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
 
 import java.util.ArrayList;
@@ -38,14 +37,11 @@ import java.util.Objects;
  * <p>
  * ITI-41 (Provide and Register) and ITI-42 (Register) submit the same metadata, except that ITI-41 also
  * carries the documents themselves. The two request classes share no common type, so the context holds
- * the parts of the submission instead of the request. That lets the validation and storage routes serve
- * both transactions. For ITI-41, {@link #getDocumentEntries()} holds the entries of the provided
- * documents, which are the same instances, so updating an entry also updates its document.
+ * the parts of the submission instead of the request.
  * <p>
  * Most routes split the submission and handle one {@link #getEntry() entry} at a time. Each split part
- * gets its own context from {@link #withEntry(Object)}. It shares the submission, the UUID map, the
- * {@link #getUpdate() update} and the {@link #getStoredDocuments() stored documents} with its parent, but
- * starts with empty intermediate results, so that the parts of a split cannot see what their siblings
+ * gets its own context from {@link #withEntry(Object)}. It shares the submission, the UUID map and the
+ * {@link #getUpdate() update} with its parent, but starts with empty intermediate results, so that the parts of a split cannot see what their siblings
  * found.
  *
  * @author Christian Ohr
@@ -61,8 +57,6 @@ public class SubmissionContext {
     private final List<Folder> folders;
     private final List<DocumentEntry> documentEntries;
     private final List<Association> associations;
-    /** The provided documents; empty for ITI-42. */
-    private final List<Document> documents;
 
     /**
      * Maps symbolic entry UUIDs of the submission to the {@code urn:uuid:} UUIDs they are stored under,
@@ -75,12 +69,6 @@ public class SubmissionContext {
      * of which adds what it found.
      */
     private final MetadataUpdate update;
-
-    /**
-     * Unique IDs of the documents this submission added to the repository, so that they can be removed
-     * again if the registry rejects it. Shared by all split parts.
-     */
-    private final List<String> storedDocuments;
 
     // ----- Per split part
 
@@ -130,43 +118,18 @@ public class SubmissionContext {
                               List<Folder> folders,
                               List<DocumentEntry> documentEntries,
                               List<Association> associations,
-                              List<Document> documents,
                               Map<String, String> uuidMap,
                               MetadataUpdate update,
-                              List<String> storedDocuments,
                               Object entry,
                               Association replacingAssociation) {
         this.submissionSet = submissionSet;
         this.folders = Objects.requireNonNull(folders, "folders");
         this.documentEntries = Objects.requireNonNull(documentEntries, "documentEntries");
         this.associations = Objects.requireNonNull(associations, "associations");
-        this.documents = Objects.requireNonNull(documents, "documents");
         this.uuidMap = uuidMap;
         this.update = update;
-        this.storedDocuments = storedDocuments;
         this.entry = entry;
         this.replacingAssociation = replacingAssociation;
-    }
-
-    /**
-     * @param request an ITI-41 request
-     * @return the context of the submission in the request
-     */
-    public static SubmissionContext of(ProvideAndRegisterDocumentSet request) {
-        var documentEntries = request.getDocuments().stream()
-                .map(Document::getDocumentEntry)
-                .toList();
-        return new SubmissionContext(
-                request.getSubmissionSet(),
-                request.getFolders(),
-                new ArrayList<>(documentEntries),
-                request.getAssociations(),
-                request.getDocuments(),
-                new HashMap<>(),
-                new MetadataUpdate(),
-                new ArrayList<>(),
-                null,
-                null);
     }
 
     /**
@@ -179,22 +142,20 @@ public class SubmissionContext {
                 request.getFolders(),
                 request.getDocumentEntries(),
                 request.getAssociations(),
-                List.of(),
                 new HashMap<>(),
                 new MetadataUpdate(),
-                new ArrayList<>(),
                 null,
                 null);
     }
 
     /**
      * @param entry the object a split part handles
-     * @return a context for that split part, sharing the submission, the UUID map, the update and the
-     *         stored documents with this one
+     * @return a context for that split part, sharing the submission, the UUID map and the update with
+     *         this one
      */
     public SubmissionContext withEntry(Object entry) {
-        return new SubmissionContext(submissionSet, folders, documentEntries, associations, documents,
-                uuidMap, update, storedDocuments, entry, replacingAssociation);
+        return new SubmissionContext(submissionSet, folders, documentEntries, associations,
+                uuidMap, update, entry, replacingAssociation);
     }
 
     /**

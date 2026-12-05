@@ -27,7 +27,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocumentSet;
 import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
 
-import org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps;
+import org.openehealth.ipf.tutorials.xds.repository.RepositoryService;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -111,7 +111,7 @@ class ThreadingTest extends XdsServerTestBase {
 
         var reference = new DocumentReference();
         reference.setDocumentUniqueId(provide.getDocuments().get(0).getDocumentEntry().getUniqueId());
-        reference.setRepositoryUniqueId(SubmissionSteps.REPOSITORY_UNIQUE_ID);
+        reference.setRepositoryUniqueId(RepositoryService.DEFAULT_REPOSITORY_UNIQUE_ID);
         var retrieve = new RetrieveDocumentSet();
         retrieve.getDocuments().add(reference);
         retrieve.getDocuments().add(reference);

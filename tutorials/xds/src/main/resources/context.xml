@@ -33,8 +33,8 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
     <!-- Camel context and producer -->
     <camel:camelContext id="camelContext">
         <camel:jmxAgent id="agent" disabled="true" />
+        <camel:routeBuilder ref="repositoryRouteBuilder"/>
         <camel:routeBuilder ref="iti4142RouteBuilder"/>        
-        <camel:routeBuilder ref="iti43RouteBuilder"/>        
         <camel:routeBuilder ref="iti18RouteBuilder"/>        
     </camel:camelContext>
     
@@ -43,16 +43,27 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
     <!-- Resolves ${...} placeholders from system properties, such as the port below -->
     <bean class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer"/>
 
-    <!-- Our route builders for the ITI transactions -->
-    <!-- The repository forwards ITI-41 submissions as ITI-42 requests to the registry, which is this
-         same server. xds.port is the port the server listens on, and xds.secure whether it serves TLS,
-         both set by whoever starts it. A secure endpoint uses the one SSLContextParameters bean below. -->
-    <bean id="iti4142RouteBuilder"
-        class="org.openehealth.ipf.tutorials.xds.routes.Iti4142RouteBuilder">
+    <!-- ===== Document repository: ITI-41 and ITI-43 -->
+
+    <!-- The repository registers the metadata of ITI-41 submissions as ITI-42 requests with the registry,
+         which is this same server. xds.port is the port the server listens on, and xds.secure whether it
+         serves TLS, both set by whoever starts it. A secure endpoint uses the one SSLContextParameters bean
+         below. -->
+    <bean id="repositoryRouteBuilder" class="org.openehealth.ipf.tutorials.xds.routes.RepositoryRouteBuilder">
+        <property name="repositoryService" ref="repositoryService"/>
         <property name="registryEndpoint"
                   value="xds-iti42://localhost:${xds.port:9091}/xds-iti42?secure=${xds.secure:false}&amp;features=#loggingFeature"/>
-        <property name="metadataStore" ref="dataStore"/>
+    </bean>
+
+    <bean id="repositoryService" class="org.openehealth.ipf.tutorials.xds.repository.RepositoryService">
         <property name="documentStore" ref="dataStore"/>
+    </bean>
+
+    <!-- ===== Document registry: ITI-42 and ITI-18 -->
+
+    <bean id="iti4142RouteBuilder"
+        class="org.openehealth.ipf.tutorials.xds.routes.Iti4142RouteBuilder">
+        <property name="metadataStore" ref="dataStore"/>
         <property name="knownPatients" ref="knownPatients"/>
     </bean>
 
@@ -89,11 +100,6 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
                 </property>
             </bean>
         </property>
-    </bean>
-
-    <bean id="iti43RouteBuilder"
-        class="org.openehealth.ipf.tutorials.xds.routes.Iti43RouteBuilder">
-        <property name="documentStore" ref="dataStore"/>
     </bean>
 
     <bean id="iti18RouteBuilder"

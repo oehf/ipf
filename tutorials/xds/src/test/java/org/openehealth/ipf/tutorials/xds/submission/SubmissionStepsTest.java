@@ -15,12 +15,10 @@
  */
 package org.openehealth.ipf.tutorials.xds.submission;
 
-import jakarta.activation.DataHandler;
 import org.junit.jupiter.api.Test;
 import org.openehealth.ipf.commons.ihe.xds.core.SampleData;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.XdsRuntimeException;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.ErrorCode;
@@ -28,16 +26,12 @@ import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
 import org.openehealth.ipf.tutorials.xds.model.SubmissionContext;
 import org.openehealth.ipf.tutorials.xds.patient.DemoKnownPatients;
-import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
-import org.openehealth.ipf.tutorials.xds.helper.ContentUtils;
 import org.openehealth.ipf.tutorials.xds.store.InMemoryDataStore;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -197,46 +191,6 @@ class SubmissionStepsTest {
         assertEquals(ValidationMessage.UNKNOWN_PATIENT_ID, exception.getValidationMessage());
     }
 
-    @Test
-    void statedHashAndSizeMustMatchTheContent() {
-        var provide = SubmissionContext.of(SampleData.createProvideAndRegisterDocumentSet());
-        var document = provide.getDocuments().get(0);
-        var documentEntry = document.getDocumentEntry();
-        var context = provide.withEntry(document);
-
-        documentEntry.setHash(null);
-        documentEntry.setSize(null);
-        SubmissionSteps.checkHashAndSize(context);
-
-        documentEntry.setHash(ContentUtils.sha1(SampleData.createDataHandler()));
-        documentEntry.setSize(ContentUtils.size(SampleData.createDataHandler()));
-        SubmissionSteps.checkHashAndSize(context);
-
-        documentEntry.setSize(documentEntry.getSize() + 1);
-        assertRejected(ValidationMessage.INCORRECT_SIZE, context);
-
-        documentEntry.setHash("0".repeat(40));
-        assertRejected(ValidationMessage.INCORRECT_HASH, context);
-    }
-
-    /** The repository fills in what it is responsible for, and the content survives being read for it. */
-    @Test
-    void theRepositoryFillsInHashSizeAndItsIdAfterMakingTheContentReReadable() {
-        var provide = SubmissionContext.of(SampleData.createProvideAndRegisterDocumentSet());
-        var document = provide.getDocuments().get(0);
-        var expected = ContentUtils.getContent(SampleData.createDataHandler());
-        var context = provide.withEntry(document);
-
-        SubmissionSteps.makeContentReReadable(context);
-        SubmissionSteps.updateWithRepositoryData(context);
-
-        DocumentEntry documentEntry = document.getDocumentEntry();
-        assertEquals(ContentUtils.sha1(SampleData.createDataHandler()), documentEntry.getHash());
-        assertEquals((long) expected.length, documentEntry.getSize());
-        assertEquals(SubmissionSteps.REPOSITORY_UNIQUE_ID, documentEntry.getRepositoryUniqueId());
-        assertArrayEquals(expected, ContentUtils.getContent(document.getContent(DataHandler.class)));
-    }
-
     /** Staged entries are written only when the update is registered, and all of them at once. */
     @Test
     void stagedEntriesAreWrittenWhenRegistered() {
@@ -277,35 +231,6 @@ class SubmissionStepsTest {
         assertNotNull(folder.getLastUpdateTime());
     }
 
-    /**
-     * Only the documents a submission added are removed when it is rejected. A resubmitted document was
-     * neither overwritten nor is it removed: it belongs to the submission that stored it first.
-     */
-    @Test
-    void onlyTheDocumentsTheSubmissionAddedAreRemoved() {
-        var store = new InMemoryDataStore();
-        var earlier = SubmissionContext.of(SampleData.createProvideAndRegisterDocumentSet());
-        var original = earlier.getDocuments().get(0);
-        SubmissionSteps.storeDocumentIn(store).accept(earlier.withEntry(original));
-        var originalContent = ContentUtils.getContent(store.get(original.getDocumentEntry().getUniqueId()).orElseThrow());
-
-        var provide = SampleData.createProvideAndRegisterDocumentSet();
-        var resubmitted = provide.getDocuments().get(0);
-        resubmitted.setContent(DataHandler.class, new DataHandler(new ByteArrayDataSource(
-                "other content".getBytes(StandardCharsets.UTF_8), "text/plain")));
-        var added = SampleData.createProvideAndRegisterDocumentSet().getDocuments().get(0);
-        added.getDocumentEntry().setUniqueId("1.2.3.added");
-        provide.getDocuments().add(added);
-        var later = SubmissionContext.of(provide);
-        later.getDocuments().forEach(document -> SubmissionSteps.storeDocumentIn(store).accept(later.withEntry(document)));
-        assertEquals(List.of("1.2.3.added"), later.getStoredDocuments());
-
-        SubmissionSteps.removeStoredDocumentsFrom(store).accept(later);
-
-        assertArrayEquals(originalContent, ContentUtils.getContent(store.get(original.getDocumentEntry().getUniqueId()).orElseThrow()));
-        assertTrue(store.get("1.2.3.added").isEmpty());
-    }
-
     private void assertDuplicate(Consumer<SubmissionContext> check) {
         var exception = assertThrows(XdsRuntimeException.class, () -> check.accept(submission));
         assertEquals(ErrorCode.DUPLICATE_UNIQUE_ID_IN_REGISTRY, exception.getErrorCode());
@@ -313,11 +238,6 @@ class SubmissionStepsTest {
 
     private void assertRejectedBy(Consumer<SubmissionContext> check, ValidationMessage expected) {
         var exception = assertThrows(XDSMetaDataException.class, () -> check.accept(submission));
-        assertEquals(expected, exception.getValidationMessage());
-    }
-
-    private static void assertRejected(ValidationMessage expected, SubmissionContext context) {
-        var exception = assertThrows(XDSMetaDataException.class, () -> SubmissionSteps.checkHashAndSize(context));
         assertEquals(expected, exception.getValidationMessage());
     }
 

@@ -45,7 +45,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
 import org.openehealth.ipf.tutorials.xds.helper.ContentUtils;
-import org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps;
+import org.openehealth.ipf.tutorials.xds.repository.RepositoryService;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -119,7 +119,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
 
         var reference = new DocumentReference();
         reference.setDocumentUniqueId(docEntry.getUniqueId());
-        reference.setRepositoryUniqueId(SubmissionSteps.REPOSITORY_UNIQUE_ID);
+        reference.setRepositoryUniqueId(RepositoryService.DEFAULT_REPOSITORY_UNIQUE_ID);
         var retrieve = new RetrieveDocumentSet();
         retrieve.getDocuments().add(reference);
         retrieve.getDocuments().add(reference);
@@ -151,8 +151,8 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         assertEquals(Status.SUCCESS, provided.getStatus(), provided.toString());
 
         var retrieve = new RetrieveDocumentSet();
-        retrieve.getDocuments().add(reference(SubmissionSteps.REPOSITORY_UNIQUE_ID, docEntry.getUniqueId()));
-        retrieve.getDocuments().add(reference(SubmissionSteps.REPOSITORY_UNIQUE_ID, newOid()));
+        retrieve.getDocuments().add(reference(RepositoryService.DEFAULT_REPOSITORY_UNIQUE_ID, docEntry.getUniqueId()));
+        retrieve.getDocuments().add(reference(RepositoryService.DEFAULT_REPOSITORY_UNIQUE_ID, newOid()));
         retrieve.getDocuments().add(reference("9.9.another.repository", docEntry.getUniqueId()));
         var response = send(iti43, retrieve, RetrievedDocumentSet.class);
 
@@ -497,7 +497,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
     private RetrievedDocumentSet retrieve(String uniqueId) {
         var reference = new DocumentReference();
         reference.setDocumentUniqueId(uniqueId);
-        reference.setRepositoryUniqueId(SubmissionSteps.REPOSITORY_UNIQUE_ID);
+        reference.setRepositoryUniqueId(RepositoryService.DEFAULT_REPOSITORY_UNIQUE_ID);
         var retrieve = new RetrieveDocumentSet();
         retrieve.getDocuments().add(reference);
         return send(iti43, retrieve, RetrievedDocumentSet.class);

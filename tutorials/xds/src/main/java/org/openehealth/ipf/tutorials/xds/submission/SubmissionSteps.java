@@ -15,7 +15,6 @@
  */
 package org.openehealth.ipf.tutorials.xds.submission;
 
-import jakarta.activation.DataHandler;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Document;
@@ -30,9 +29,6 @@ import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
 import org.openehealth.ipf.commons.ihe.xds.core.XdsRuntimeException;
 import org.openehealth.ipf.tutorials.xds.model.SubmissionContext;
 import org.openehealth.ipf.tutorials.xds.patient.KnownPatients;
-import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
-import org.openehealth.ipf.tutorials.xds.helper.ContentUtils;
-import org.openehealth.ipf.tutorials.xds.store.DocumentStore;
 import org.openehealth.ipf.tutorials.xds.store.MetadataStore;
 import org.openehealth.ipf.tutorials.xds.store.MetadataStore.Index;
 
@@ -69,9 +65,6 @@ import static org.openehealth.ipf.tutorials.xds.model.MetadataEntries.setStatus;
  * @since 6.2
  */
 public final class SubmissionSteps {
-
-    /** The unique ID of the repository of this tutorial. */
-    public static final String REPOSITORY_UNIQUE_ID = "1.19.6.24.109.42.1";
 
     private SubmissionSteps() {
     }
@@ -191,29 +184,6 @@ public final class SubmissionSteps {
         return context -> store.register(context.getUpdate());
     }
 
-    // ----- Repository
-
-    /**
-     * Stores the entry, a {@link Document}, in the given store, and remembers it as
-     * {@link SubmissionContext#getStoredDocuments() stored by this submission} if it was not stored before.
-     */
-    public static Consumer<SubmissionContext> storeDocumentIn(DocumentStore store) {
-        return context -> {
-            var document = context.entry(Document.class);
-            if (store.store(document)) {
-                context.getStoredDocuments().add(document.getDocumentEntry().getUniqueId());
-            }
-        };
-    }
-
-    /**
-     * Removes the documents this submission stored from the given store, as when the registry rejected it.
-     * Documents that were stored before are left alone.
-     */
-    public static Consumer<SubmissionContext> removeStoredDocumentsFrom(DocumentStore store) {
-        return context -> store.remove(context.getStoredDocuments());
-    }
-
     // ----- New entries
 
     /** Sets the availability status of the entry, a new entry of the submission. */
@@ -251,50 +221,6 @@ public final class SubmissionSteps {
     /** Sets the last update time of the entry, a new {@link Folder} of the submission, to now. */
     public static void updateTimeStamp(SubmissionContext context) {
         context.entry(Folder.class).setLastUpdateTime(now());
-    }
-
-    // ----- Provided documents
-
-    /**
-     * Checks the hash and size the entry of the {@link Document} states against its content. Both are
-     * optional in a Provide and Register; a value the submitter left out is filled in by
-     * {@link #updateWithRepositoryData} instead.
-     *
-     * @throws XDSMetaDataException with {@link ValidationMessage#INCORRECT_HASH} or
-     *                              {@link ValidationMessage#INCORRECT_SIZE} if a stated value is wrong
-     */
-    public static void checkHashAndSize(SubmissionContext context) {
-        var document = context.entry(Document.class);
-        var documentEntry = document.getDocumentEntry();
-        var dataHandler = document.getContent(DataHandler.class);
-        if (documentEntry.getHash() != null && !documentEntry.getHash().equalsIgnoreCase(ContentUtils.sha1(dataHandler))) {
-            throw new XDSMetaDataException(ValidationMessage.INCORRECT_HASH);
-        }
-        if (documentEntry.getSize() != null && documentEntry.getSize() != ContentUtils.size(dataHandler)) {
-            throw new XDSMetaDataException(ValidationMessage.INCORRECT_SIZE);
-        }
-    }
-
-    /** Sets the metadata the repository is responsible for on the entry of the {@link Document}. */
-    public static void updateWithRepositoryData(SubmissionContext context) {
-        var document = context.entry(Document.class);
-        var documentEntry = document.getDocumentEntry();
-        var dataHandler = document.getContent(DataHandler.class);
-        documentEntry.setHash(ContentUtils.sha1(dataHandler));
-        documentEntry.setSize(ContentUtils.size(dataHandler));
-        documentEntry.setRepositoryUniqueId(REPOSITORY_UNIQUE_ID);
-    }
-
-    /**
-     * Reads the content of the {@link Document} into memory, so that it can be read more than once. The
-     * content arrives as a stream, which the first reader would otherwise consume.
-     */
-    public static void makeContentReReadable(SubmissionContext context) {
-        var document = context.entry(Document.class);
-        var dataHandler = document.getContent(DataHandler.class);
-        var content = ContentUtils.getContent(dataHandler);
-        document.setContent(DataHandler.class,
-                new DataHandler(new ByteArrayDataSource(content, dataHandler.getContentType())));
     }
 
     private static Timestamp now() {
