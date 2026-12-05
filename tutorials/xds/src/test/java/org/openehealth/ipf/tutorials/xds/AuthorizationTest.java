@@ -31,7 +31,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.responses.QueryResponse;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.tutorials.xds.authz.CachingDecisionPoint;
 import org.openehealth.ipf.tutorials.xds.authz.DemoDecisionPoint;
-import org.openehealth.ipf.tutorials.xds.store.DataStore;
+import org.openehealth.ipf.tutorials.xds.store.MetadataStore;
 
 import java.util.List;
 import java.util.UUID;
@@ -264,7 +264,7 @@ class AuthorizationTest extends XdsServerTestBase {
      * seeded patient looks like.
      */
     private static List<String> permittedUniqueIds(Identifiable patientId) {
-        return appContext.getBean("dataStore", DataStore.class).getEntries().stream()
+        return appContext.getBean("dataStore", MetadataStore.class).getEntries().stream()
                 .filter(entry -> entry instanceof DocumentEntry documentEntry
                         && documentEntry.getPatientId().equals(patientId))
                 .map(entry -> ((DocumentEntry) entry).getUniqueId())
@@ -279,7 +279,7 @@ class AuthorizationTest extends XdsServerTestBase {
      * something to be lazy about.
      */
     private static List<DocumentEntry> seedDocuments(int count) {
-        var store = appContext.getBean("dataStore", DataStore.class);
+        var store = appContext.getBean("dataStore", MetadataStore.class);
         var patientId = patient(UUID.randomUUID().toString());
         var prefix = "1.2.3." + (++seedCount) + ".";
 

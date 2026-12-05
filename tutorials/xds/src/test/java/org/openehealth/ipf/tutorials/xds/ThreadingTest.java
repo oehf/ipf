@@ -26,7 +26,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.requests.ProvideAndRegisterDocum
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RetrieveDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocumentSet;
-import org.openehealth.ipf.tutorials.xds.store.ByteArrayDataSource;
+import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

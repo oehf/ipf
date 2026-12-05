@@ -43,9 +43,10 @@ import java.util.Objects;
  * documents, which are the same instances, so updating an entry also updates its document.
  * <p>
  * Most routes split the submission and handle one {@link #getEntry() entry} at a time. Each split part
- * gets its own context from {@link #withEntry(Object)}. It shares the submission and the UUID map with
- * its parent, but starts with empty intermediate results, so that the parts of a split cannot see what
- * their siblings found.
+ * gets its own context from {@link #withEntry(Object)}. It shares the submission, the UUID map, the
+ * {@link #getUpdate() update} and the {@link #getStoredDocuments() stored documents} with its parent, but
+ * starts with empty intermediate results, so that the parts of a split cannot see what their siblings
+ * found.
  *
  * @author Christian Ohr
  * @since 6.2
@@ -68,6 +69,18 @@ public class SubmissionContext {
      * so that associations can be redirected to the stored entries. Shared by all split parts.
      */
     private final Map<String, String> uuidMap;
+
+    /**
+     * The changes the submission makes to the registry, written at its end. Shared by all split parts, each
+     * of which adds what it found.
+     */
+    private final MetadataUpdate update;
+
+    /**
+     * Unique IDs of the documents this submission added to the repository, so that they can be removed
+     * again if the registry rejects it. Shared by all split parts.
+     */
+    private final List<String> storedDocuments;
 
     // ----- Per split part
 
@@ -122,6 +135,8 @@ public class SubmissionContext {
                               List<Association> associations,
                               List<Document> documents,
                               Map<String, String> uuidMap,
+                              MetadataUpdate update,
+                              List<String> storedDocuments,
                               Object entry,
                               Association replacingAssociation) {
         this.submissionSet = submissionSet;
@@ -130,6 +145,8 @@ public class SubmissionContext {
         this.associations = Objects.requireNonNull(associations, "associations");
         this.documents = Objects.requireNonNull(documents, "documents");
         this.uuidMap = uuidMap;
+        this.update = update;
+        this.storedDocuments = storedDocuments;
         this.entry = entry;
         this.replacingAssociation = replacingAssociation;
     }
@@ -149,6 +166,8 @@ public class SubmissionContext {
                 request.getAssociations(),
                 request.getDocuments(),
                 new HashMap<>(),
+                new MetadataUpdate(),
+                new ArrayList<>(),
                 null,
                 null);
     }
@@ -165,17 +184,20 @@ public class SubmissionContext {
                 request.getAssociations(),
                 List.of(),
                 new HashMap<>(),
+                new MetadataUpdate(),
+                new ArrayList<>(),
                 null,
                 null);
     }
 
     /**
      * @param entry the object a split part handles
-     * @return a context for that split part, sharing the submission and the UUID map with this one
+     * @return a context for that split part, sharing the submission, the UUID map, the update and the
+     *         stored documents with this one
      */
     public SubmissionContext withEntry(Object entry) {
         return new SubmissionContext(submissionSet, folders, documentEntries, associations, documents,
-                uuidMap, entry, replacingAssociation);
+                uuidMap, update, storedDocuments, entry, replacingAssociation);
     }
 
     /**

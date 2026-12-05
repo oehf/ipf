@@ -38,11 +38,17 @@ import java.util.Objects;
  * @since 6.2
  */
 @Getter
-@ToString(of = {"req", "resp"})
+@ToString(of = {"req", "resp", "requestor"})
 public class QueryContext {
 
     private final QueryRegistry req;
     private final QueryResponse resp;
+    /**
+     * Whoever the query arrived on behalf of, which is what the results are authorized against. Taken
+     * from the transaction when the query arrives, so that nothing downstream has to know where it came
+     * from.
+     */
+    private final String requestor;
 
     /** The document entry a GetFoldersForDocument or GetRelatedDocuments query starts from. */
     private final List<DocumentEntry> doc = new ArrayList<>();
@@ -62,9 +68,17 @@ public class QueryContext {
     /** Documents related to {@link #doc} as the target of an association. */
     private final List<DocumentEntry> targetDocs = new ArrayList<>();
 
-    public QueryContext(QueryRegistry req, QueryResponse resp) {
+    public QueryContext(QueryRegistry req, QueryResponse resp, String requestor) {
         this.req = Objects.requireNonNull(req, "req");
         this.resp = Objects.requireNonNull(resp, "resp");
+        this.requestor = Objects.requireNonNull(requestor, "requestor");
+    }
+
+    /**
+     * @return the stored query of the request
+     */
+    public Query query() {
+        return req.getQuery();
     }
 
     /**

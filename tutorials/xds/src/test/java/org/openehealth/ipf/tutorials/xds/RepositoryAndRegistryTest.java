@@ -21,6 +21,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.SampleData;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationLabel;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Document;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
@@ -39,8 +40,10 @@ import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
-import org.openehealth.ipf.tutorials.xds.store.ContentUtils;
+import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
+import org.openehealth.ipf.tutorials.xds.helper.ContentUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,6 +51,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus.APPROVED;
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus.DEPRECATED;
@@ -275,6 +279,45 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         assertRejected(ValidationMessage.DIFFERENT_HASH_CODE_IN_RESUBMISSION, send(iti42, second, Response.class));
     }
 
+    /**
+     * A Provide and Register the registry rejects leaves the repository as it was: the documents it added
+     * are removed again, and a resubmitted document it carried has neither replaced the original nor been
+     * removed with the rest. The repository's own checks pass here; it is the registry's resubmission check
+     * that fails, after the documents were stored.
+     */
+    @Test
+    void aProvideAndRegisterTheRegistryRejectsLeavesTheRepositoryAsItWas() {
+        var patient = UUID.randomUUID().toString();
+        var uniqueId = "1.2.55." + System.nanoTime();
+        var first = SampleData.createProvideAndRegisterDocumentSet();
+        prepare(first.getDocuments().get(0), patient, uniqueId);
+        assertEquals(Status.SUCCESS, send(iti41, first, Response.class).getStatus());
+
+        // the same unique ID with other content, together with a new document
+        var second = SampleData.createProvideAndRegisterDocumentSet();
+        var resubmitted = second.getDocuments().get(0);
+        resubmitted.setContent(DataHandler.class, new DataHandler(new ByteArrayDataSource(
+                "other content".getBytes(StandardCharsets.UTF_8), "text/plain")));
+        prepare(resubmitted, patient, uniqueId);
+        var added = new Document(SampleData.createDocumentEntry(resubmitted.getDocumentEntry().getPatientId()),
+                SampleData.createDataHandler());
+        added.getDocumentEntry().setEntryUuid("document02");
+        prepare(added, patient, "1.2.56." + System.nanoTime());
+        second.getDocuments().add(added);
+        second.getAssociations().add(new Association(AssociationType.HAS_MEMBER, "docAss02",
+                second.getSubmissionSet().getEntryUuid(), "document02"));
+        second.getAssociations().get(second.getAssociations().size() - 1)
+                .setLabel(AssociationLabel.ORIGINAL);
+
+        assertRejected(ValidationMessage.DIFFERENT_HASH_CODE_IN_RESUBMISSION, send(iti41, second, Response.class));
+
+        var originalRetrieved = retrieve(uniqueId);
+        assertEquals(Status.SUCCESS, originalRetrieved.getStatus(), originalRetrieved.toString());
+        assertEquals(read(SampleData.createDataHandler()), read(originalRetrieved.getDocuments().get(0).getDataHandler()));
+        var addedRetrieved = retrieve(added.getDocumentEntry().getUniqueId());
+        assertNotEquals(Status.SUCCESS, addedRetrieved.getStatus(), addedRetrieved.toString());
+    }
+
     @Test
     void appendingToADeprecatedDocumentIsRejected() {
         var original = registerOriginal();
@@ -333,6 +376,23 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         register.getDocumentEntries().get(0).setUniqueId("1.2.52." + System.nanoTime());
         assertEquals(Status.SUCCESS, send(iti42, register, Response.class).getStatus());
         return findDocuments(register.getSubmissionSet().getPatientId(), APPROVED).get(0);
+    }
+
+    private static void prepare(Document document, String patient, String uniqueId) {
+        var docEntry = document.getDocumentEntry();
+        docEntry.getPatientId().setId(patient);
+        docEntry.setUniqueId(uniqueId);
+        docEntry.setHash(ContentUtils.sha1(document.getContent(DataHandler.class)));
+        docEntry.setSize(ContentUtils.size(document.getContent(DataHandler.class)));
+    }
+
+    private RetrievedDocumentSet retrieve(String uniqueId) {
+        var reference = new DocumentReference();
+        reference.setDocumentUniqueId(uniqueId);
+        reference.setRepositoryUniqueId("something");
+        var retrieve = new RetrieveDocumentSet();
+        retrieve.getDocuments().add(reference);
+        return send(iti43, retrieve, RetrievedDocumentSet.class);
     }
 
     private static void assertRejected(ValidationMessage expected, Response response) {

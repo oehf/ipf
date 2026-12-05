@@ -15,10 +15,11 @@
  */
 package org.openehealth.ipf.tutorials.xds.routes;
 
-import jakarta.activation.DataHandler;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.camel.LoggingLevel;
+import org.apache.camel.Processor;
 import org.apache.camel.builder.RouteBuilder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Document;
@@ -28,10 +29,14 @@ import org.openehealth.ipf.commons.ihe.xds.core.requests.ProvideAndRegisterDocum
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
-import org.openehealth.ipf.tutorials.xds.store.ContentUtils;
-import org.openehealth.ipf.tutorials.xds.store.Search;
-import org.openehealth.ipf.tutorials.xds.store.SearchResult;
+import org.openehealth.ipf.tutorials.xds.store.DocumentStore;
+import org.openehealth.ipf.tutorials.xds.store.MetadataStore;
+import org.openehealth.ipf.tutorials.xds.search.Search;
+import org.openehealth.ipf.tutorials.xds.search.SearchResult;
 import org.openehealth.ipf.tutorials.xds.model.SubmissionContext;
+import org.openehealth.ipf.tutorials.xds.patient.DemoKnownPatients;
+import org.openehealth.ipf.tutorials.xds.patient.KnownPatients;
+import org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps;
 
 import java.util.List;
 import java.util.UUID;
@@ -45,25 +50,19 @@ import static org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocument
 import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.DEPRECATED_OBJ_CANNOT_BE_TRANSFORMED;
 import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.DIFFERENT_HASH_CODE_IN_RESUBMISSION;
 import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.FOLDER_PATIENT_ID_WRONG;
-import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.INCORRECT_HASH;
-import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.INCORRECT_SIZE;
-import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.UNKNOWN_PATIENT_ID;
 import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti41RequestValidator;
 import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti42RequestValidator;
-import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.assignUuid;
-import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.changeAssociationUuids;
 import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.entries;
 import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.fail;
-import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.logExchange;
-import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.makeContentReReadable;
-import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.onBody;
-import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.status;
-import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.store;
-import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.updateTimeStamp;
-import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.updateWithRepositoryData;
-import static org.openehealth.ipf.tutorials.xds.store.SearchResult.ASSOC_SOURCE;
-import static org.openehealth.ipf.tutorials.xds.store.SearchResult.DOC_ENTRY;
-import static org.openehealth.ipf.tutorials.xds.store.SearchResult.FOLDER;
+import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.withSubmission;
+import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.checkPatientKnownTo;
+import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.registerIn;
+import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.removeStoredDocumentsFrom;
+import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.status;
+import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.storeDocumentIn;
+import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_ASSOCIATION_SOURCE;
+import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_DOCUMENT_ENTRY;
+import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_FOLDER;
 
 /**
  * Route builder for ITI-41 and -42.
@@ -82,56 +81,94 @@ public class Iti4142RouteBuilder extends RouteBuilder {
      * repository that serves a separate registry points it there.
      */
     @Getter @Setter
-    private String registryEndpoint = "xds-iti42://localhost:9091/xds-iti42";
+    private String registryEndpoint = "xds-iti42://localhost:9091/xds-iti42?features=#loggingFeature";
 
-    private static <E, R> Search<SubmissionContext, E, R> search(SearchResult<E, R> result) {
-        return Search.search(SubmissionContext.class, result);
+    /** The metadata of the registry. */
+    @Getter @Setter
+    private MetadataStore metadataStore;
+
+    /** The documents of the repository. */
+    @Getter @Setter
+    private DocumentStore documentStore;
+
+    /**
+     * The patients the registry accepts submissions for. Defaulted so that the route works unconfigured; a
+     * registry with a patient identity feed replaces it with one that knows the patients it was fed.
+     */
+    @Getter @Setter
+    private KnownPatients knownPatients = new DemoKnownPatients();
+
+    private <E, R> Search<SubmissionContext, E, R> search(SearchResult<E, R> result) {
+        return Search.search(result, metadataStore);
     }
+
+    /**
+     * The exchange property holding the submission while the repository forwards it to the registry, so
+     * that its documents can be removed again if the registry rejects it.
+     */
+    private static final String SUBMISSION = "xdsTutorialSubmission";
 
     @Override
     public void configure() {
         errorHandler(noErrorHandler());
 
         // Entry point for Provide and Register Document Set
-        from("xds-iti41:xds-iti41")
-            .process(logExchange(log, exchange ->
-                    "received iti41: " + exchange.getIn().getBody(ProvideAndRegisterDocumentSet.class)))
+        from("xds-iti41:xds-iti41?features=#loggingFeature")
+            // The documents are stored before the registry has accepted the submission, so whatever goes
+            // wrong from here on must take them out again. The exception still fails the transaction.
+            .onException(Exception.class)
+                .process(removeStoredDocuments())
+            .end()
             // Validate and convert the request
             .process(iti41RequestValidator())
             .transform().body(ProvideAndRegisterDocumentSet.class, SubmissionContext::of)
             // Make the dataHandlers re-readable
             .to("direct:makeDocsReReadable")
             // Further validation based on the registry content
-            .to("direct:checkForAssociationToDeprecatedObject", "direct:checkPatientIds", "direct:checkHashAndSize")
-            // Store the individual entries contained in the request
+            .to("direct:checkForAssociationToDeprecatedObject",
+                "direct:checkPatientIds",
+                "direct:checkHashAndSize")
+            // Store the documents first: a document without metadata is invisible, while metadata
+            // pointing to a missing document would break retrieval
             .to("direct:storeDocs")
             .to("direct:updateDocEntriesFromProvide")
-            .log("Transform to RegisterDocumentSetRequest")
+            .setProperty(SUBMISSION, body())
+            .log(LoggingLevel.INFO, log, "Transform to RegisterDocumentSetRequest")
             // Transform to ITI-42 RegisterDocumentSet Request
             .transform().body(SubmissionContext.class, context -> supportiveBuilderWith(context.getSubmissionSet())
                     .withDocuments(context.getDocumentEntries())
                     .withFolders(context.getFolders())
                     .withAssociations(context.getAssociations())
                     .build())
-            .log("Send to ITI-42 endpoint: " + registryEndpoint)
-            .to(registryEndpoint);
+            .log(LoggingLevel.INFO, log, "Send to ITI-42 endpoint: " + registryEndpoint)
+            .to(registryEndpoint)
+            // A rejection by the registry arrives as a response, not as an exception, and is passed on
+            // to the consumer as it is -- after the documents of the rejected submission are removed
+            .choice()
+                .when().body(Response.class, response -> response.getStatus() != Status.SUCCESS)
+                    .process(removeStoredDocuments())
+            .end();
 
         // Entry point for Register Document Set
-        from("xds-iti42:xds-iti42")
-            .process(logExchange(log, exchange ->
-                    "received iti42: " + exchange.getIn().getBody(RegisterDocumentSet.class)))
+        from("xds-iti42:xds-iti42?features=#loggingFeature")
             // Validate and convert the request
             .process(iti42RequestValidator())
             .transform().body(RegisterDocumentSet.class, SubmissionContext::of)
             // Further validation based on the registry content
-            .to("direct:checkForAssociationToDeprecatedObject", "direct:checkPatientIds", "direct:checkHash")
-            // Store the individual entries contained in the request
-            .multicast().to(
-                "direct:storeDocEntriesFromRegister",
-                "direct:storeFolders",
-                "direct:storeSubmissionSet",
-                "direct:storeAssociations")
-            .end()
+            .to(
+                "direct:checkForAssociationToDeprecatedObject",
+                "direct:checkPatientIds",
+                "direct:checkHash")
+            // Collect what the submission adds and changes. Nothing is written yet, so a failure on the way
+            // leaves the registry as it was. The associations come last: they are redirected to the UUIDs
+            // the other entries were assigned.
+            .to(
+                "direct:prepareDocEntries",
+                "direct:prepareFolders",
+                "direct:prepareSubmissionSet",
+                "direct:prepareAssociations")
+            // Write the submission, all or nothing
+            .process(withSubmission(registerIn(metadataStore)))
             // Create success response, a new one per exchange
             .transform().body(body -> new Response(Status.SUCCESS));
 
@@ -141,110 +178,89 @@ public class Iti4142RouteBuilder extends RouteBuilder {
                     .filter(association -> association.getAssociationType() == APPEND
                             || association.getAssociationType() == TRANSFORM)
                     .toList()))
-            .process(search(DOC_ENTRY)
-                    .uuid(context -> context.entry(Association.class).getTargetUuid())
-                    .hasStatus(DEPRECATED)
-                    .into(SubmissionContext::getDeprecatedDocs))
+            .process(withSubmission(search(FOR_DOCUMENT_ENTRY)
+                    .byUuid(context -> context.entry(Association.class).getTargetUuid())
+                    .havingStatus(DEPRECATED)
+                    .into(SubmissionContext::getDeprecatedDocs)))
             .split(entries(SubmissionContext::getDeprecatedDocs))
             .process(fail(DEPRECATED_OBJ_CANNOT_BE_TRANSFORMED));
 
-        // All entries in the request must have the same patient ID, no matter if
-        // they are only referenced or contained in the request itself. Also check
-        // for a patient ID that we shouldn't store documents for.
+        // The registry must know the patient of the submission, and the stored entries the submission
+        // refers to must belong to the same patient
         from("direct:checkPatientIds")
-            .choice()
-                .when().body(SubmissionContext.class,
-                        context -> "1111111".equals(context.getSubmissionSet().getPatientId().getId()))
-                    .process(fail(UNKNOWN_PATIENT_ID))
-            .end()
-            .process(search(DOC_ENTRY)
-                    .referenced(SubmissionContext::getAssociations)
+            .process(withSubmission(checkPatientKnownTo(knownPatients)))
+            .process(withSubmission(search(FOR_DOCUMENT_ENTRY)
+                    .byReferenced(SubmissionContext::getAssociations)
                     .withoutPatientId(context -> context.getSubmissionSet().getPatientId())
-                    .into(SubmissionContext::getOtherPatientsEntries))
-            .process(search(FOLDER)
-                    .referenced(SubmissionContext::getAssociations)
+                    .into(SubmissionContext::getOtherPatientsEntries)))
+            .process(withSubmission(search(FOR_FOLDER)
+                    .byReferenced(SubmissionContext::getAssociations)
                     .withoutPatientId(context -> context.getSubmissionSet().getPatientId())
-                    .into(SubmissionContext::getOtherPatientsEntries))
+                    .into(SubmissionContext::getOtherPatientsEntries)))
             .split(entries(SubmissionContext::getOtherPatientsEntries))
             .process(fail(FOLDER_PATIENT_ID_WRONG));
 
         // Document submissions that specify a size and hash must have correct values
         from("direct:checkHashAndSize")
             .split(entries(SubmissionContext::getDocuments))
-            .choice()
-                .when().body(SubmissionContext.class, context -> {
-                    var document = context.entry(Document.class);
-                    var hash = document.getDocumentEntry().getHash();
-                    return hash != null && !hash.equals(ContentUtils.sha1(document.getContent(DataHandler.class)));
-                })
-                    .process(fail(INCORRECT_HASH))
-            .end()
-            .choice()
-                .when().body(SubmissionContext.class, context -> {
-                    var document = context.entry(Document.class);
-                    var size = document.getDocumentEntry().getSize();
-                    return size != null && size != ContentUtils.size(document.getContent(DataHandler.class));
-                })
-                    .process(fail(INCORRECT_SIZE))
-            .end();
+            .process(withSubmission(SubmissionSteps::checkHashAndSize));
 
         // Resubmitted documents must have the same hash code as the version already in the store
         from("direct:checkHash")
             .split(entries(SubmissionContext::getDocumentEntries))
-            .process(search(DOC_ENTRY)
-                    .uniqueId(context -> context.entry(DocumentEntry.class).getUniqueId())
+            .process(withSubmission(search(FOR_DOCUMENT_ENTRY)
+                    .byUniqueId(context -> context.entry(DocumentEntry.class).getUniqueId())
                     .withoutHash(context -> context.entry(DocumentEntry.class).getHash())
-                    .into(SubmissionContext::getDocsWithOtherHash))
+                    .into(SubmissionContext::getDocsWithOtherHash)))
             .split(entries(SubmissionContext::getDocsWithOtherHash))
             .process(fail(DIFFERENT_HASH_CODE_IN_RESUBMISSION));
 
         // Make documents re-readable, otherwise we lose the content of the stream after the first read
         from("direct:makeDocsReReadable")
             .split(entries(SubmissionContext::getDocuments))
-            .process(makeContentReReadable());
+            .process(withSubmission(SubmissionSteps::makeContentReReadable));
 
         // Put all documents in the store
         from("direct:storeDocs")
             .split(entries(SubmissionContext::getDocuments))
-            .process(store());
+            .process(withSubmission(storeDocumentIn(documentStore)));
 
         // calculate hash + size
         from("direct:updateDocEntriesFromProvide")
             .split(entries(SubmissionContext::getDocuments))
             // Calculate some additional meta data values
-            .process(updateWithRepositoryData())
-            .process(onBody(SubmissionContext.class,
-                    context -> context.setEntry(context.entry(Document.class).getDocumentEntry())));
+            .process(withSubmission(SubmissionSteps::updateWithRepositoryData))
+            .process(withSubmission(context -> context.setEntry(context.entry(Document.class).getDocumentEntry())));
 
-        // Put all document entries in the store
-        from("direct:storeDocEntriesFromRegister")
+        // Add all document entries
+        from("direct:prepareDocEntries")
             .split(entries(SubmissionContext::getDocumentEntries))
-            .to("direct:store");
+            .to("direct:prepareEntry");
 
-        // Put all folders in the store
-        from("direct:storeFolders")
+        // Add all folders
+        from("direct:prepareFolders")
             .split(entries(SubmissionContext::getFolders))
-            .process(updateTimeStamp())
-            .to("direct:store");
+            .process(withSubmission(SubmissionSteps::updateTimeStamp))
+            .to("direct:prepareEntry");
 
-        // Put the submission set in the store
-        from("direct:storeSubmissionSet")
-            .process(onBody(SubmissionContext.class, context -> context.setEntry(context.getSubmissionSet())))
-            .to("direct:store");
+        // Add the submission set
+        from("direct:prepareSubmissionSet")
+            .process(withSubmission(context -> context.setEntry(context.getSubmissionSet())))
+            .to("direct:prepareEntry");
 
-        // Finalizes the new entry and stores it
-        from("direct:store")
-            .process(status(APPROVED))
-            .process(assignUuid())
-            .process(store());
+        // Finalizes a new entry and adds it to the update
+        from("direct:prepareEntry")
+            .process(withSubmission(status(APPROVED)))
+            .process(withSubmission(SubmissionSteps::assignUuid))
+            .process(withSubmission(SubmissionSteps::stage));
 
-        // Put all associations in the store
-        from("direct:storeAssociations")
+        // Add all associations, and what they imply for the entries already stored
+        from("direct:prepareAssociations")
             .split(entries(SubmissionContext::getAssociations))
-            .process(assignUuid())
-            .process(changeAssociationUuids())
-            .process(store())
-            .multicast().to("direct:checkReplace", "direct:updateTime");
+            .process(withSubmission(SubmissionSteps::assignUuid))
+            .process(withSubmission(SubmissionSteps::changeAssociationUuids))
+            .process(withSubmission(SubmissionSteps::stage))
+            .to("direct:checkReplace", "direct:updateTime");
 
         // Replace associations must deprecate the replaced document and copy
         // the new document into all folders of the original one
@@ -252,60 +268,74 @@ public class Iti4142RouteBuilder extends RouteBuilder {
             .choice()
                 .when().body(SubmissionContext.class,
                         context -> context.entry(Association.class).getAssociationType().isReplace())
-                    .multicast().to("direct:copyFolderMembership", "direct:deprecateTargetDocs").end()
+                    .to("direct:copyFolderMembership", "direct:deprecateTargetDocs")
             .end();
 
         // Copy the new document into all folders of the original one
         from("direct:copyFolderMembership")
-            .process(search(ASSOC_SOURCE)
-                    .hasMember()
-                    .targetUuid(context -> context.entry(Association.class).getTargetUuid())
-                    .into(SubmissionContext::getContainers))
-            .process(search(FOLDER)
-                    .uuids(SubmissionContext::getContainers)
-                    .into(SubmissionContext::getFoldersContainingTarget))
-            .process(onBody(SubmissionContext.class,
-                    context -> context.setReplacingAssociation(context.entry(Association.class))))
+            .process(withSubmission(search(FOR_ASSOCIATION_SOURCE)
+                    .havingMember()
+                    .byTargetUuid(context -> context.entry(Association.class).getTargetUuid())
+                    .into(SubmissionContext::getContainers)))
+            .process(withSubmission(search(FOR_FOLDER)
+                    .byUuids(SubmissionContext::getContainers)
+                    .into(SubmissionContext::getFoldersContainingTarget)))
+            .process(withSubmission(context -> context.setReplacingAssociation(context.entry(Association.class))))
             .split(entries(SubmissionContext::getFoldersContainingTarget))
-            .process(updateTimeStamp())
-            .process(onBody(SubmissionContext.class, context -> context.setEntry(new Association(
+            .process(withSubmission(SubmissionSteps::touch))
+            .process(withSubmission(context -> context.setEntry(new Association(
                     HAS_MEMBER,
                     "urn:uuid:" + UUID.randomUUID(),
                     context.entry(Folder.class).getEntryUuid(),
                     context.getReplacingAssociation().getSourceUuid()))))
-            .process(store());
+            .process(withSubmission(SubmissionSteps::stage));
 
         // Deprecate all replaced documents
         from("direct:deprecateTargetDocs")
-            .process(search(DOC_ENTRY)
-                    .uuid(context -> context.entry(Association.class).getTargetUuid())
-                    .into(SubmissionContext::getTargetDocs))
+            .process(withSubmission(search(FOR_DOCUMENT_ENTRY)
+                    .byUuid(context -> context.entry(Association.class).getTargetUuid())
+                    .into(SubmissionContext::getTargetDocs)))
             .split(entries(SubmissionContext::getTargetDocs))
             .to("direct:deprecateDocEntry");
 
         // Deprecate a single replaced document
         from("direct:deprecateDocEntry")
-            .process(logExchange(log, exchange -> "deprecating: "
-                    + exchange.getIn().getBody(SubmissionContext.class).entry(DocumentEntry.class).getEntryUuid()))
-            .process(status(DEPRECATED))
+            .process(withSubmission(context ->
+                    log.info("deprecating: {}", context.entry(DocumentEntry.class).getEntryUuid())))
+            .process(withSubmission(SubmissionSteps::deprecate))
             // Any other transformation or addendum to the deprecated document must
             // be deprecated as well
-            .process(search(ASSOC_SOURCE)
-                    .targetUuid(context -> context.entry(DocumentEntry.class).getEntryUuid())
+            .process(withSubmission(search(FOR_ASSOCIATION_SOURCE)
+                    .byTargetUuid(context -> context.entry(DocumentEntry.class).getEntryUuid())
                     .isOfTypes(List.of(TRANSFORM, APPEND))
-                    .into(SubmissionContext::getTargetUuidsOfDeprecated))
-            .process(search(DOC_ENTRY)
-                    .uuids(SubmissionContext::getTargetUuidsOfDeprecated)
-                    .into(SubmissionContext::getTargetsOfDeprecated))
+                    .into(SubmissionContext::getTargetUuidsOfDeprecated)))
+            .process(withSubmission(search(FOR_DOCUMENT_ENTRY)
+                    .byUuids(SubmissionContext::getTargetUuidsOfDeprecated)
+                    .into(SubmissionContext::getTargetsOfDeprecated)))
             .split(entries(SubmissionContext::getTargetsOfDeprecated))
             .to("direct:deprecateDocEntry");
 
-        // Any folders that are related to the association need an update of their time stamp
+        // Any stored folders the association adds to need an update of their time stamp. New folders of
+        // the submission are not stored yet, and got theirs when they were prepared.
         from("direct:updateTime")
-            .process(search(FOLDER)
-                    .uuid(context -> context.entry(Association.class).getSourceUuid())
-                    .into(SubmissionContext::getRelatedFolders))
+            .process(withSubmission(search(FOR_FOLDER)
+                    .byUuid(context -> context.entry(Association.class).getSourceUuid())
+                    .into(SubmissionContext::getRelatedFolders)))
             .split(entries(SubmissionContext::getRelatedFolders))
-            .process(updateTimeStamp());
+            .process(withSubmission(SubmissionSteps::touch));
+    }
+
+    /** Removes the documents the submission in the {@link #SUBMISSION} property stored, if it got that far. */
+    private Processor removeStoredDocuments() {
+        var remove = removeStoredDocumentsFrom(documentStore);
+        return exchange -> {
+            var context = exchange.getProperty(SUBMISSION, SubmissionContext.class);
+            if (context == null && exchange.getIn().getBody() instanceof SubmissionContext body) {
+                context = body;
+            }
+            if (context != null) {
+                remove.accept(context);
+            }
+        };
     }
 }

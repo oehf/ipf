@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.openehealth.ipf.tutorials.xds.store;
+package org.openehealth.ipf.tutorials.xds.search;
 
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
@@ -24,19 +24,19 @@ import org.openehealth.ipf.commons.ihe.xds.core.requests.query.FindFoldersQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.FindSubmissionSetsQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.Query;
 
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.any;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.contains;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.containsNot;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.matchesValue;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.evalExcludedQueryList;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.evalQueryList;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.isInRange;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.matchesAuthor;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.matchesAuthors;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.matchesCode;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.matchesEntryType;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.matchesNoAuthor;
-import static org.openehealth.ipf.tutorials.xds.store.Comparators.none;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.any;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.contains;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.containsNot;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.matchesValue;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.evalExcludedQueryList;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.evalQueryList;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.isInRange;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.matchesAuthor;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.matchesAuthors;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.matchesCode;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.matchesEntryType;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.matchesNoAuthor;
+import static org.openehealth.ipf.tutorials.xds.search.Comparators.none;
 
 /**
  * Matches stored entries against the parameters of the Find... stored queries.

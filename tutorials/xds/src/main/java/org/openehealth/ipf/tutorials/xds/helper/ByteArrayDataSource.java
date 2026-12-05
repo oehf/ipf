@@ -14,7 +14,7 @@
  *  limitations under the License.
  */
 
-package org.openehealth.ipf.tutorials.xds.store;
+package org.openehealth.ipf.tutorials.xds.helper;
 
 import jakarta.activation.DataSource;
 import java.io.ByteArrayInputStream;

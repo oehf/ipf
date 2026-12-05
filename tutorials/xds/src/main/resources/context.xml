@@ -50,7 +50,30 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
     <bean id="iti4142RouteBuilder"
         class="org.openehealth.ipf.tutorials.xds.routes.Iti4142RouteBuilder">
         <property name="registryEndpoint"
-                  value="xds-iti42://localhost:${xds.port:9091}/xds-iti42?secure=${xds.secure:false}"/>
+                  value="xds-iti42://localhost:${xds.port:9091}/xds-iti42?secure=${xds.secure:false}&amp;features=#loggingFeature"/>
+        <property name="metadataStore" ref="dataStore"/>
+        <property name="documentStore" ref="dataStore"/>
+        <property name="knownPatients" ref="knownPatients"/>
+    </bean>
+
+    <!-- The patients the registry accepts submissions for. A real registry learns them from a patient
+         identity feed (ITI-8 or ITI-44), which this tutorial does not have; this one knows every patient
+         except the ones listed, so that the XDSUnknownPatientId error can be demonstrated. -->
+    <bean id="knownPatients" class="org.openehealth.ipf.tutorials.xds.patient.DemoKnownPatients">
+        <property name="unknownPatientIds">
+            <set>
+                <value>1111111</value>
+            </set>
+        </property>
+    </bean>
+
+    <!-- Logs the SOAP messages every XDS endpoint sends and receives, as configured by its
+         features=#loggingFeature parameter. CXF logs them at INFO under org.apache.cxf.services, and
+         truncates each message after "limit" bytes, which keeps the documents of ITI-41 and ITI-43 from
+         flooding the log. -->
+    <bean id="loggingFeature" class="org.apache.cxf.ext.logging.LoggingFeature">
+        <property name="prettyLogging" value="true"/>
+        <property name="limit" value="8192"/>
     </bean>
 
     <!-- TLS client configuration of the forward: trusts the certificate the server presents, which is in
@@ -70,10 +93,18 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
 
     <bean id="iti43RouteBuilder"
         class="org.openehealth.ipf.tutorials.xds.routes.Iti43RouteBuilder">
+        <property name="documentStore" ref="dataStore"/>
     </bean>
 
     <bean id="iti18RouteBuilder"
         class="org.openehealth.ipf.tutorials.xds.routes.Iti18RouteBuilder">
+        <property name="metadataStore" ref="dataStore"/>
+        <property name="resultPager" ref="resultPager"/>
+    </bean>
+
+    <!-- Enforces the policy over the results of a stored query and cuts them to the window the consumer
+         asked for. A total result count is only reported up to the threshold. -->
+    <bean id="resultPager" class="org.openehealth.ipf.tutorials.xds.search.ResultPager">
         <property name="pager" ref="authorizedPager"/>
         <property name="totalCountThreshold" value="50"/>
     </bean>
@@ -94,8 +125,10 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
         <property name="decisionPoint" ref="cachingDecisionPoint"/>
     </bean>
 
-    <!-- The store that contains all the in-memory documents and their meta data -->    
-    <bean id="dataStore" class="org.openehealth.ipf.tutorials.xds.store.DataStore" />
+    <!-- The store that contains all the in-memory documents and their metadata. It serves as the metadata
+         store of the registry and the document store of the repository at once, as this server is both;
+         a deployment with separate registry and repository wires a store of each kind. -->
+    <bean id="dataStore" class="org.openehealth.ipf.tutorials.xds.store.InMemoryDataStore" />
 
     <!-- Auditing -->
     <bean id="auditContext" class="org.openehealth.ipf.commons.audit.DefaultAuditContext">
