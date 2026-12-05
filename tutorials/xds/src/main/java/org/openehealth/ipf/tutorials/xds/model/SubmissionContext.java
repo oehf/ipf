@@ -108,9 +108,6 @@ public class SubmissionContext {
     /** Stored documents and folders referenced by the submission that belong to another patient. */
     private final List<XDSMetaClass> otherPatientsEntries = new ArrayList<>();
 
-    /** Stored documents with the unique ID of a resubmitted document, but with another hash. */
-    private final List<DocumentEntry> docsWithOtherHash = new ArrayList<>();
-
     /** UUIDs of the folders the document replaced by {@link #getEntry()} is a member of. */
     private final List<String> containers = new ArrayList<>();
 

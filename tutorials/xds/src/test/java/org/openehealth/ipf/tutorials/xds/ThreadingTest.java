@@ -19,7 +19,6 @@ import jakarta.activation.DataHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.openehealth.ipf.commons.ihe.xds.core.SampleData;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.DocumentReference;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.ProvideAndRegisterDocumentSet;
@@ -27,6 +26,8 @@ import org.openehealth.ipf.commons.ihe.xds.core.requests.RetrieveDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocumentSet;
 import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
+
+import org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -93,7 +94,7 @@ class ThreadingTest extends XdsServerTestBase {
     }
 
     private void registerAndFind() {
-        var register = SampleData.createRegisterDocumentSet();
+        var register = newRegister();
         var docEntry = register.getDocumentEntries().get(0);
         docEntry.getPatientId().setId(UUID.randomUUID().toString());
         docEntry.setUniqueId("4.3.2.1." + docId.incrementAndGet());
@@ -110,7 +111,7 @@ class ThreadingTest extends XdsServerTestBase {
 
         var reference = new DocumentReference();
         reference.setDocumentUniqueId(provide.getDocuments().get(0).getDocumentEntry().getUniqueId());
-        reference.setRepositoryUniqueId("something");
+        reference.setRepositoryUniqueId(SubmissionSteps.REPOSITORY_UNIQUE_ID);
         var retrieve = new RetrieveDocumentSet();
         retrieve.getDocuments().add(reference);
         retrieve.getDocuments().add(reference);
@@ -123,7 +124,7 @@ class ThreadingTest extends XdsServerTestBase {
 
     /** A provide request for a new patient, with the content "test" and no hash or size to check. */
     private ProvideAndRegisterDocumentSet provideRequest() {
-        var provide = SampleData.createProvideAndRegisterDocumentSet();
+        var provide = newProvide();
         var document = provide.getDocuments().get(0);
         document.setContent(DataHandler.class,
                 new DataHandler(new ByteArrayDataSource("test".getBytes(StandardCharsets.UTF_8), "text/plain")));

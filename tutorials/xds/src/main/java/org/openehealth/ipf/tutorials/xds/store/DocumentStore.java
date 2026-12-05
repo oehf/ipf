@@ -19,6 +19,7 @@ import jakarta.activation.DataHandler;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Document;
 
 import java.util.Collection;
+import java.util.Optional;
 
 /**
  * The documents of the repository, by the unique ID of their document entry.
@@ -30,7 +31,8 @@ import java.util.Collection;
 public interface DocumentStore {
 
     /**
-     * Stores the content of a document for later retrieval by its unique ID, unless a document with that
+     * Stores the content of a document, with the MIME type its entry states, for later retrieval by its
+     * unique ID, unless a document with that
      * unique ID is stored already. A document is never overwritten: a resubmission either has the same
      * content, or is rejected by the registry, and must not have replaced the original in the meantime.
      *
@@ -46,8 +48,8 @@ public interface DocumentStore {
 
     /**
      * @param uniqueId the unique ID of the document
-     * @return a {@link DataHandler} to access the document
-     * @throws IllegalArgumentException if no document with that unique ID is stored
+     * @return a {@link DataHandler} to access the document, whose content type is the MIME type the
+     *         document was stored with, or nothing if no document with that unique ID is stored
      */
-    DataHandler get(String uniqueId);
+    Optional<DataHandler> get(String uniqueId);
 }

@@ -36,6 +36,8 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReadWriteLock;
@@ -53,7 +55,11 @@ public class InMemoryDataStore implements MetadataStore, DocumentStore {
 
     private final List<Object> entries = new ArrayList<>();
     private final Map<Index, Map<Object, List<Object>>> indexes = new EnumMap<>(Index.class);
-    private final Map<String, byte[]> documents = new ConcurrentHashMap<>();
+    private final Map<String, StoredDocument> documents = new ConcurrentHashMap<>();
+
+    /** The content of a document, and the MIME type it was submitted with. */
+    private record StoredDocument(byte[] content, String mimeType) {
+    }
 
     /**
      * Guards the metadata: a {@link #register register} holds it for writing, so that a search, holding
@@ -72,7 +78,9 @@ public class InMemoryDataStore implements MetadataStore, DocumentStore {
     @Override
     public boolean store(Document document) {
         var uniqueId = document.getDocumentEntry().getUniqueId();
-        var added = documents.putIfAbsent(uniqueId, ContentUtils.getContent(document.getContent(DataHandler.class))) == null;
+        var mimeType = Objects.requireNonNullElse(document.getDocumentEntry().getMimeType(), "application/octet-stream");
+        var content = ContentUtils.getContent(document.getContent(DataHandler.class));
+        var added = documents.putIfAbsent(uniqueId, new StoredDocument(content, mimeType)) == null;
         log.info(added ? "Stored document: {}" : "Document already stored: {}", uniqueId);
         return added;
     }
@@ -87,12 +95,9 @@ public class InMemoryDataStore implements MetadataStore, DocumentStore {
     }
 
     @Override
-    public DataHandler get(String uniqueId) {
-        var contents = documents.get(uniqueId);
-        if (contents == null) {
-            throw new IllegalArgumentException("Unique ID not found in store: " + uniqueId);
-        }
-        return new DataHandler(new ByteArrayDataSource(contents, "text/plain"));
+    public Optional<DataHandler> get(String uniqueId) {
+        return Optional.ofNullable(documents.get(uniqueId))
+                .map(stored -> new DataHandler(new ByteArrayDataSource(stored.content(), stored.mimeType())));
     }
 
     // ----- MetadataStore

@@ -198,7 +198,7 @@ class Iti18SearchTest extends XdsServerTestBase {
         var response = excludeQuery(patientId,
                 query -> query.setExcludedClassCodes(List.of(new Code("excludedCode", null, "scheme2"))));
 
-        assertEquals(List.of("1.1.1", "3.3.3"), uniqueIds(response.getDocumentEntries()).stream().sorted().toList());
+        assertEquals(List.of("1.1.1", "3.3.3"), uniqueIds(response.getDocumentEntries()).stream().map(XdsServerTestBase::withoutPrefix).sorted().toList());
     }
 
     /**
@@ -287,7 +287,7 @@ class Iti18SearchTest extends XdsServerTestBase {
     }
 
     private DocumentEntry provide(Consumer<DocumentEntry> customize) {
-        var provide = SampleData.createProvideAndRegisterDocumentSet();
+        var provide = newProvide();
         var document = provide.getDocuments().get(0);
         var docEntry = document.getDocumentEntry();
         docEntry.getPatientId().setId(UUID.randomUUID().toString());

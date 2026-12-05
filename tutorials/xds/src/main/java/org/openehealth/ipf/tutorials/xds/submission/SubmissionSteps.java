@@ -22,18 +22,29 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.Document;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Timestamp;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.ErrorCode;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.Severity;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
+import org.openehealth.ipf.commons.ihe.xds.core.XdsRuntimeException;
 import org.openehealth.ipf.tutorials.xds.model.SubmissionContext;
 import org.openehealth.ipf.tutorials.xds.patient.KnownPatients;
 import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
 import org.openehealth.ipf.tutorials.xds.helper.ContentUtils;
 import org.openehealth.ipf.tutorials.xds.store.DocumentStore;
 import org.openehealth.ipf.tutorials.xds.store.MetadataStore;
+import org.openehealth.ipf.tutorials.xds.store.MetadataStore.Index;
 
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import static org.openehealth.ipf.tutorials.xds.model.MetadataEntries.entryUuidOf;
 import static org.openehealth.ipf.tutorials.xds.model.MetadataEntries.setEntryUuid;
@@ -78,6 +89,85 @@ public final class SubmissionSteps {
             if (!knownPatients.isKnown(context.getSubmissionSet().getPatientId())) {
                 throw new XDSMetaDataException(ValidationMessage.UNKNOWN_PATIENT_ID);
             }
+        };
+    }
+
+    /**
+     * Checks the unique IDs and entry UUIDs of the submission against the registry. A unique ID identifies
+     * one submission set, folder or document entry across all of them, and is answered with
+     * {@code XDSDuplicateUniqueIdInRegistry} if it is taken (ITI TF-3: Table 4.2.4.1-2). The exception is a
+     * document entry for a document already registered: the same document may be submitted again, as long
+     * as it is identical, and is then {@link #reuseRegisteredIn reused}. One that differs in hash or size is
+     * answered with {@code XDSNonIdenticalHash} or {@code XDSNonIdenticalSize}, one for another patient
+     * with {@code XDSDuplicateUniqueIdInRegistry}. Symbolic entry UUIDs are replaced when the submission is registered and
+     * cannot collide; {@code urn:uuid:} ones are kept and must be new.
+     *
+     * @throws XDSMetaDataException with {@link ValidationMessage#DIFFERENT_HASH_CODE_IN_RESUBMISSION} or
+     *                              {@link ValidationMessage#DIFFERENT_SIZE_IN_RESUBMISSION}
+     * @throws XdsRuntimeException  with {@link ErrorCode#DUPLICATE_UNIQUE_ID_IN_REGISTRY}
+     */
+    public static Consumer<SubmissionContext> checkUniqueIn(MetadataStore store) {
+        return context -> {
+            for (var documentEntry : context.getDocumentEntries()) {
+                for (var registered : registered(store, Index.UNIQUE_ID, documentEntry.getUniqueId())) {
+                    if (!(registered instanceof DocumentEntry registeredEntry)
+                            || !Objects.equals(documentEntry.getPatientId(), registeredEntry.getPatientId())) {
+                        throw duplicate("unique ID", documentEntry.getUniqueId());
+                    }
+                    if (documentEntry.getHash() != null && !documentEntry.getHash().equalsIgnoreCase(registeredEntry.getHash())) {
+                        throw new XDSMetaDataException(ValidationMessage.DIFFERENT_HASH_CODE_IN_RESUBMISSION);
+                    }
+                    if (documentEntry.getSize() != null && !documentEntry.getSize().equals(registeredEntry.getSize())) {
+                        throw new XDSMetaDataException(ValidationMessage.DIFFERENT_SIZE_IN_RESUBMISSION);
+                    }
+                }
+            }
+            var others = new ArrayList<XDSMetaClass>(context.getFolders());
+            others.add(context.getSubmissionSet());
+            for (var entry : others) {
+                if (!registered(store, Index.UNIQUE_ID, entry.getUniqueId()).isEmpty()) {
+                    throw duplicate("unique ID", entry.getUniqueId());
+                }
+            }
+            var entries = new ArrayList<Object>(others);
+            entries.addAll(context.getDocumentEntries());
+            entries.addAll(context.getAssociations());
+            for (var entry : entries) {
+                var entryUuid = entryUuidOf(entry);
+                if (entryUuid == null || !entryUuid.startsWith("urn:uuid:")) {
+                    continue;
+                }
+                for (var registered : registered(store, Index.ENTRY_UUID, entryUuid)) {
+                    // a document submitted again may carry the entry UUID it was registered with
+                    if (!(entry instanceof DocumentEntry documentEntry && registered instanceof DocumentEntry registeredEntry
+                            && Objects.equals(documentEntry.getUniqueId(), registeredEntry.getUniqueId()))) {
+                        throw duplicate("entry UUID", entryUuid);
+                    }
+                }
+            }
+        };
+    }
+
+    /**
+     * @return whether the entry, a {@link DocumentEntry}, is for a document already in the registry -- which
+     *         {@link #checkUniqueIn} has made sure is the identical document
+     */
+    public static Predicate<SubmissionContext> isRegisteredIn(MetadataStore store) {
+        return context -> registeredDocument(store, context.entry(DocumentEntry.class).getUniqueId()).isPresent();
+    }
+
+    /**
+     * Reuses the registered entry of a document submitted again, instead of registering it a second time:
+     * the entry UUID of the submitted entry is redirected to the registered one in the
+     * {@link SubmissionContext#getUuidMap() UUID map}, so that the associations of the submission point to
+     * it. The submitted entry itself is not added to the update.
+     */
+    public static Consumer<SubmissionContext> reuseRegisteredIn(MetadataStore store) {
+        return context -> {
+            var documentEntry = context.entry(DocumentEntry.class);
+            var registered = registeredDocument(store, documentEntry.getUniqueId()).orElseThrow(() ->
+                    new IllegalStateException("Not registered: " + documentEntry.getUniqueId()));
+            context.getUuidMap().put(documentEntry.getEntryUuid(), registered.getEntryUuid());
         };
     }
 
@@ -177,7 +267,7 @@ public final class SubmissionSteps {
         var document = context.entry(Document.class);
         var documentEntry = document.getDocumentEntry();
         var dataHandler = document.getContent(DataHandler.class);
-        if (documentEntry.getHash() != null && !documentEntry.getHash().equals(ContentUtils.sha1(dataHandler))) {
+        if (documentEntry.getHash() != null && !documentEntry.getHash().equalsIgnoreCase(ContentUtils.sha1(dataHandler))) {
             throw new XDSMetaDataException(ValidationMessage.INCORRECT_HASH);
         }
         if (documentEntry.getSize() != null && documentEntry.getSize() != ContentUtils.size(dataHandler)) {
@@ -209,5 +299,21 @@ public final class SubmissionSteps {
 
     private static Timestamp now() {
         return new Timestamp(ZonedDateTime.now(), Timestamp.Precision.SECOND);
+    }
+
+    private static Optional<DocumentEntry> registeredDocument(MetadataStore store, String uniqueId) {
+        return registered(store, Index.UNIQUE_ID, uniqueId).stream()
+                .filter(DocumentEntry.class::isInstance)
+                .map(DocumentEntry.class::cast)
+                .findFirst();
+    }
+
+    private static List<Object> registered(MetadataStore store, Index index, Object key) {
+        return key == null ? List.of() : store.search(Map.of(index, List.of(key)), entry -> true);
+    }
+
+    private static XdsRuntimeException duplicate(String what, String value) {
+        return new XdsRuntimeException(ErrorCode.DUPLICATE_UNIQUE_ID_IN_REGISTRY,
+                "The " + what + " " + value + " is already in the registry", Severity.ERROR, value);
     }
 }

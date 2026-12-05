@@ -200,6 +200,6 @@ class SortingAndPagingTest extends XdsServerTestBase {
     }
 
     private static List<String> documentUniqueIds(QueryResponse response) {
-        return response.getDocumentEntries().stream().map(DocumentEntry::getUniqueId).toList();
+        return response.getDocumentEntries().stream().map(DocumentEntry::getUniqueId).map(XdsServerTestBase::withoutPrefix).toList();
     }
 }

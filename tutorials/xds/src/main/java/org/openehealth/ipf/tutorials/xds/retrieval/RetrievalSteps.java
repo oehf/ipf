@@ -16,10 +16,16 @@
 package org.openehealth.ipf.tutorials.xds.retrieval;
 
 import org.openehealth.ipf.commons.ihe.xds.core.requests.DocumentReference;
+import org.openehealth.ipf.commons.ihe.xds.core.requests.RetrieveDocumentSet;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.ErrorInfo;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocument;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocumentSet;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.Severity;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
+import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.tutorials.xds.store.DocumentStore;
 
-import java.util.function.Function;
+import java.util.ArrayList;
 
 /**
  * The steps a repository takes on a Retrieve Document Set.
@@ -34,14 +40,39 @@ public final class RetrievalSteps {
     }
 
     /**
-     * Looks up a requested document in the given store.
+     * Answers a Retrieve Document Set. Each requested document is answered on its own (ITI TF-2: 3.43.4.2.3):
+     * a document this repository has is returned, and any other is reported as an error in the response
+     * -- {@code XDSUnknownRepositoryId} if the request names another repository,
+     * {@code XDSDocumentUniqueIdError} if this repository does not have it. The response is a success if
+     * every document was found, a partial success if some were, and a failure if none was.
      *
-     * @return a function from a document requested by a Retrieve Document Set to the document, ready to be
-     *         returned to the requestor. It throws an {@link IllegalArgumentException} if the store has no
-     *         document with the referenced unique ID.
+     * @param store              the documents of this repository
+     * @param repositoryUniqueId the unique ID of this repository
+     * @param request            the documents requested
+     * @return the response to the request
      */
-    public static Function<DocumentReference, RetrievedDocument> retrieveFrom(DocumentStore store) {
-        return reference -> new RetrievedDocument(
-                store.get(reference.getDocumentUniqueId()), reference, null, null, "text/plain");
+    public static RetrievedDocumentSet retrieve(DocumentStore store, String repositoryUniqueId,
+                                                RetrieveDocumentSet request) {
+        var documents = new ArrayList<RetrievedDocument>();
+        var errors = new ArrayList<ErrorInfo>();
+        for (var reference : request.getDocuments()) {
+            if (!repositoryUniqueId.equals(reference.getRepositoryUniqueId())) {
+                errors.add(error(ValidationMessage.UNKNOWN_REPOSITORY_ID, reference.getRepositoryUniqueId(), reference));
+                continue;
+            }
+            store.get(reference.getDocumentUniqueId()).ifPresentOrElse(
+                    dataHandler -> documents.add(
+                            new RetrievedDocument(dataHandler, reference, null, null, dataHandler.getContentType())),
+                    () -> errors.add(error(ValidationMessage.DOCUMENT_NOT_FOUND_ERROR, reference.getDocumentUniqueId(), reference)));
+        }
+        var status = errors.isEmpty() ? Status.SUCCESS : documents.isEmpty() ? Status.FAILURE : Status.PARTIAL_SUCCESS;
+        var response = new RetrievedDocumentSet(status, documents);
+        response.getErrors().addAll(errors);
+        return response;
+    }
+
+    private static ErrorInfo error(ValidationMessage message, String value, DocumentReference reference) {
+        return new ErrorInfo(message.getErrorCode(), String.format(message.getText(), value), Severity.ERROR,
+                reference.getDocumentUniqueId(), null);
     }
 }

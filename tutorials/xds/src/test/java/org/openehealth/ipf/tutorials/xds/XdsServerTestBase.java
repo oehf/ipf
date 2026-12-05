@@ -24,6 +24,8 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
+import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
+import org.openehealth.ipf.commons.ihe.xds.core.requests.ProvideAndRegisterDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.QueryRegistry;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.FindDocumentsQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.Query;
@@ -40,6 +42,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -56,6 +59,9 @@ public abstract class XdsServerTestBase extends StandardTestContainer {
     protected final String iti41 = endpoint("xds-iti41");
     protected final String iti42 = endpoint("xds-iti42");
     protected final String iti43 = endpoint("xds-iti43");
+
+    /** Numbers the unique IDs the tests hand out, which the registry accepts only once. */
+    private static final AtomicLong OIDS = new AtomicLong();
 
     @BeforeAll
     static void startXdsServer() {
@@ -127,21 +133,53 @@ public abstract class XdsServerTestBase extends StandardTestContainer {
         return send(iti18, request, QueryResponse.class);
     }
 
+    /** @return a unique ID that no other submission of the test run has */
+    protected static String newOid() {
+        return "1.2.3.4." + OIDS.incrementAndGet();
+    }
+
+    /** @return the sample Register Document Set, with unique IDs of its own */
+    protected static RegisterDocumentSet newRegister() {
+        var register = SampleData.createRegisterDocumentSet();
+        register.getSubmissionSet().setUniqueId(newOid());
+        register.getFolders().forEach(folder -> folder.setUniqueId(newOid()));
+        register.getDocumentEntries().forEach(docEntry -> docEntry.setUniqueId(newOid()));
+        return register;
+    }
+
+    /** @return the sample Provide and Register Document Set, with unique IDs of its own */
+    protected static ProvideAndRegisterDocumentSet newProvide() {
+        var provide = SampleData.createProvideAndRegisterDocumentSet();
+        provide.getSubmissionSet().setUniqueId(newOid());
+        provide.getFolders().forEach(folder -> folder.setUniqueId(newOid()));
+        provide.getDocuments().forEach(document -> document.getDocumentEntry().setUniqueId(newOid()));
+        return provide;
+    }
+
+    /**
+     * @return the unique ID {@link #registerThreeDocuments} gave a document, without the prefix that makes
+     *         it unique in the registry
+     */
+    protected static String withoutPrefix(String uniqueId) {
+        return uniqueId.replaceFirst("^.*\\.(\\d+\\.\\d+\\.\\d+)$", "$1");
+    }
+
     protected Identifiable registerThreeDocuments() {
         return registerThreeDocuments(entry -> {});
     }
 
     /**
      * Registers three documents for one patient, each in a submission set and folder of its own, with the
-     * unique ids {@code 2.2.2}, {@code 3.3.3} and {@code 1.1.1}. The order that is not the sorted one,
-     * so that a test asserting the order cannot pass by accident.
+     * unique ids {@code 2.2.2}, {@code 3.3.3} and {@code 1.1.1} -- behind a prefix of their own, as the
+     * registry takes every unique ID only once; see {@link #withoutPrefix}. The order that is not the
+     * sorted one, so that a test asserting the order cannot pass by accident.
      *
      * @param customizer changes each document entry before it is registered
      * @return the patient
      */
     protected Identifiable registerThreeDocuments(Consumer<DocumentEntry> customizer) {
         var sharedPatientId = UUID.randomUUID().toString();
-        var oidSuffix = 0;
+        var prefix = newOid() + ".";
         for (var uniqueId : List.of("2.2.2", "3.3.3", "1.1.1")) {
             var register = SampleData.createRegisterDocumentSet();
             var docEntry = register.getDocumentEntries().get(0);
@@ -153,7 +191,7 @@ public abstract class XdsServerTestBase extends StandardTestContainer {
                 var fresh = "urn:uuid:" + UUID.randomUUID();
                 newUuids.put(entry.getEntryUuid(), fresh);
                 entry.setEntryUuid(fresh);
-                entry.setUniqueId("1.2.3.4." + (++oidSuffix));
+                entry.setUniqueId(newOid());
                 entry.getPatientId().setId(sharedPatientId);
             }
             for (var association : register.getAssociations()) {
@@ -163,6 +201,7 @@ public abstract class XdsServerTestBase extends StandardTestContainer {
             }
             docEntry.setUniqueId(uniqueId);
             customizer.accept(docEntry);
+            docEntry.setUniqueId(prefix + docEntry.getUniqueId());
 
             var response = send(iti42, register, Response.class);
             assertEquals(Status.SUCCESS, response.getStatus(), response.toString());

@@ -22,6 +22,8 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
+import org.openehealth.ipf.commons.ihe.xds.core.XdsRuntimeException;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.ErrorCode;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
 import org.openehealth.ipf.tutorials.xds.model.SubmissionContext;
@@ -33,9 +35,11 @@ import org.openehealth.ipf.tutorials.xds.store.InMemoryDataStore;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -102,6 +106,82 @@ class SubmissionStepsTest {
         SubmissionSteps.updateTimeStamp(submission.withEntry(folder));
 
         assertNotNull(folder.getLastUpdateTime());
+    }
+
+    /**
+     * A unique ID identifies one entry across submission sets, folders and document entries, and the
+     * registry takes it only once -- except that a registered document may be submitted again if it is
+     * identical. One that differs gets the more specific error.
+     */
+    @Test
+    void uniqueIdsAndEntryUuidsAlreadyInTheRegistryAreRejected() {
+        var store = new InMemoryDataStore();
+        var registered = SampleData.createRegisterDocumentSet();
+        var registeredEntry = registered.getDocumentEntries().get(0);
+        registeredEntry.setEntryUuid("urn:uuid:registered");
+        registeredEntry.setHash("ABCDEF0123456789ABCDEF0123456789ABCDEF01");
+        registeredEntry.setSize(100L);
+        store.store(registeredEntry);
+        var check = SubmissionSteps.checkUniqueIn(store);
+
+        // the sample submission shares nothing with what is registered but the document's unique ID
+        var documentEntry = submission.getDocumentEntries().get(0);
+        documentEntry.setUniqueId("1.2.3.new");
+        check.accept(submission);
+
+        // the same document again is fine; the hash compares regardless of case, and the entry UUID it was
+        // registered with may come along
+        documentEntry.setUniqueId(registeredEntry.getUniqueId());
+        documentEntry.setHash(registeredEntry.getHash().toLowerCase());
+        documentEntry.setSize(100L);
+        check.accept(submission);
+        documentEntry.setEntryUuid("urn:uuid:registered");
+        check.accept(submission);
+        documentEntry.setEntryUuid("document01");
+
+        // but not for another patient
+        var otherPatient = SampleData.createRegisterDocumentSet().getSubmissionSet().getPatientId();
+        otherPatient.setId("another patient");
+        documentEntry.setPatientId(otherPatient);
+        assertDuplicate(check);
+        documentEntry.setPatientId(registeredEntry.getPatientId());
+
+        documentEntry.setSize(101L);
+        assertRejectedBy(check, ValidationMessage.DIFFERENT_SIZE_IN_RESUBMISSION);
+        documentEntry.setHash("0".repeat(40));
+        assertRejectedBy(check, ValidationMessage.DIFFERENT_HASH_CODE_IN_RESUBMISSION);
+
+        // a submission set or folder may not take the unique ID of a document entry either
+        documentEntry.setUniqueId("1.2.3.new");
+        submission.getFolders().get(0).setUniqueId(registeredEntry.getUniqueId());
+        assertDuplicate(check);
+        submission.getFolders().get(0).setUniqueId("1.2.3.folder");
+
+        // an entry UUID the client assigned must be new; a symbolic one is replaced anyway
+        submission.getAssociations().get(0).setEntryUuid("urn:uuid:registered");
+        assertDuplicate(check);
+        submission.getAssociations().get(0).setEntryUuid("registered");
+        check.accept(submission);
+    }
+
+    /** A document submitted again is not staged, but its entry UUID is redirected to the registered entry. */
+    @Test
+    void aDocumentSubmittedAgainReusesTheRegisteredEntry() {
+        var store = new InMemoryDataStore();
+        var registeredEntry = SampleData.createRegisterDocumentSet().getDocumentEntries().get(0);
+        registeredEntry.setEntryUuid("urn:uuid:registered");
+        store.store(registeredEntry);
+        var documentEntry = submission.getDocumentEntries().get(0);
+        var context = submission.withEntry(documentEntry);
+
+        assertTrue(SubmissionSteps.isRegisteredIn(store).test(context));
+        SubmissionSteps.reuseRegisteredIn(store).accept(context);
+
+        assertEquals("urn:uuid:registered", submission.getUuidMap().get("document01"));
+        assertTrue(submission.getUpdate().getEntries().isEmpty());
+
+        documentEntry.setUniqueId("1.2.3.new");
+        assertFalse(SubmissionSteps.isRegisteredIn(store).test(context));
     }
 
     @Test
@@ -207,7 +287,7 @@ class SubmissionStepsTest {
         var earlier = SubmissionContext.of(SampleData.createProvideAndRegisterDocumentSet());
         var original = earlier.getDocuments().get(0);
         SubmissionSteps.storeDocumentIn(store).accept(earlier.withEntry(original));
-        var originalContent = ContentUtils.getContent(store.get(original.getDocumentEntry().getUniqueId()));
+        var originalContent = ContentUtils.getContent(store.get(original.getDocumentEntry().getUniqueId()).orElseThrow());
 
         var provide = SampleData.createProvideAndRegisterDocumentSet();
         var resubmitted = provide.getDocuments().get(0);
@@ -222,8 +302,18 @@ class SubmissionStepsTest {
 
         SubmissionSteps.removeStoredDocumentsFrom(store).accept(later);
 
-        assertArrayEquals(originalContent, ContentUtils.getContent(store.get(original.getDocumentEntry().getUniqueId())));
-        assertThrows(IllegalArgumentException.class, () -> store.get("1.2.3.added"));
+        assertArrayEquals(originalContent, ContentUtils.getContent(store.get(original.getDocumentEntry().getUniqueId()).orElseThrow()));
+        assertTrue(store.get("1.2.3.added").isEmpty());
+    }
+
+    private void assertDuplicate(Consumer<SubmissionContext> check) {
+        var exception = assertThrows(XdsRuntimeException.class, () -> check.accept(submission));
+        assertEquals(ErrorCode.DUPLICATE_UNIQUE_ID_IN_REGISTRY, exception.getErrorCode());
+    }
+
+    private void assertRejectedBy(Consumer<SubmissionContext> check, ValidationMessage expected) {
+        var exception = assertThrows(XDSMetaDataException.class, () -> check.accept(submission));
+        assertEquals(expected, exception.getValidationMessage());
     }
 
     private static void assertRejected(ValidationMessage expected, SubmissionContext context) {

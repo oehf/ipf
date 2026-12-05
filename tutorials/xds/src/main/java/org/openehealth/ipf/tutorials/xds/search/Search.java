@@ -226,13 +226,6 @@ public final class Search<C, E, R> implements Consumer<C> {
                 !Comparators.matchesValue(patientId.apply(context), ((XDSMetaClass) entry).getPatientId()));
     }
 
-    /** Document entries with another hash than the given one. */
-    public Search<C, E, R> withoutHash(Function<? super C, String> hash) {
-        requireType(DocumentEntry.class, "withoutHash");
-        return filter((entry, context) ->
-                !Comparators.matchesValue(hash.apply(context), ((DocumentEntry) entry).getHash()));
-    }
-
     /** Entries satisfying the given condition. */
     public Search<C, E, R> filter(BiPredicate<? super E, ? super C> filter) {
         filters.add(Objects.requireNonNull(filter, "filter"));

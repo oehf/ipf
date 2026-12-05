@@ -17,20 +17,13 @@ package org.openehealth.ipf.tutorials.xds.routes;
 
 import lombok.Getter;
 import lombok.Setter;
-import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
-import org.apache.camel.processor.aggregate.AbstractListAggregationStrategy;
-import org.openehealth.ipf.commons.ihe.xds.core.requests.DocumentReference;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RetrieveDocumentSet;
-import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocument;
-import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocumentSet;
-import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.tutorials.xds.store.DocumentStore;
-
-import java.util.List;
+import org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps;
 
 import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti43RequestValidator;
-import static org.openehealth.ipf.tutorials.xds.retrieval.RetrievalSteps.retrieveFrom;
+import static org.openehealth.ipf.tutorials.xds.retrieval.RetrievalSteps.retrieve;
 
 /**
  * Route builder for ITI-43.
@@ -43,6 +36,10 @@ public class Iti43RouteBuilder extends RouteBuilder {
     @Getter @Setter
     private DocumentStore documentStore;
 
+    /** The unique ID of the repository; requests for documents of any other repository are answered with an error. */
+    @Getter @Setter
+    private String repositoryUniqueId = SubmissionSteps.REPOSITORY_UNIQUE_ID;
+
     @Override
     public void configure() {
         errorHandler(noErrorHandler());
@@ -52,25 +49,7 @@ public class Iti43RouteBuilder extends RouteBuilder {
             // Validate and convert the request
             .process(iti43RequestValidator())
             .convertBodyTo(RetrieveDocumentSet.class)
-            // Retrieve each requested document and aggregate them in a list
-            .split().body(RetrieveDocumentSet.class, RetrieveDocumentSet::getDocuments)
-                .aggregationStrategy(new RetrievedDocumentAggregator())
-                .transform().body(DocumentReference.class, retrieveFrom(documentStore)::apply)
-            .end()
-            // Create success response
-            .transform().body(List.class, documents -> new RetrievedDocumentSet(Status.SUCCESS, retrieved(documents)));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<RetrievedDocument> retrieved(List<?> documents) {
-        // what the RetrievedDocumentAggregator collected
-        return (List<RetrievedDocument>) documents;
-    }
-
-    private static class RetrievedDocumentAggregator extends AbstractListAggregationStrategy<RetrievedDocument> {
-        @Override
-        public RetrievedDocument getValue(Exchange exchange) {
-            return exchange.getIn().getBody(RetrievedDocument.class);
-        }
+            // Retrieve the requested documents; each one that cannot be found is an error of its own
+            .transform().body(RetrieveDocumentSet.class, request -> retrieve(documentStore, repositoryUniqueId, request));
     }
 }

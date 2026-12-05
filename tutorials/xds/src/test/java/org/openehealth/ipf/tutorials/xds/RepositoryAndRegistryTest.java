@@ -29,6 +29,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.DocumentReference;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RetrieveDocumentSet;
+import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetAssociationsQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetDocumentsAndAssociationsQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetFolderAndContentsQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetFoldersForDocumentQuery;
@@ -36,12 +37,15 @@ import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetFoldersQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetRelatedDocumentsQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetSubmissionSetAndContentsQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.GetSubmissionSetsQuery;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.ErrorCode;
+import org.openehealth.ipf.commons.ihe.xds.core.responses.ErrorInfo;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
 import org.openehealth.ipf.tutorials.xds.helper.ContentUtils;
+import org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -68,7 +72,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
 
     @Test
     void provideAndRegister() {
-        var provide = SampleData.createProvideAndRegisterDocumentSet();
+        var provide = newProvide();
         var document = provide.getDocuments().get(0);
         var docEntry = document.getDocumentEntry();
         docEntry.setExtraMetadata(Map.of("urn:abc", List.of("ddd")));
@@ -88,7 +92,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
 
     @Test
     void register() {
-        var register = SampleData.createRegisterDocumentSet();
+        var register = newRegister();
         var docEntry = register.getDocumentEntries().get(0);
         docEntry.getPatientId().setId(UUID.randomUUID().toString());
         docEntry.setUniqueId("1.2.3.4");
@@ -103,7 +107,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
 
     @Test
     void retrieve() {
-        var provide = SampleData.createProvideAndRegisterDocumentSet();
+        var provide = newProvide();
         var document = provide.getDocuments().get(0);
         var docEntry = document.getDocumentEntry();
         docEntry.setHash(ContentUtils.sha1(document.getDataHandler()));
@@ -115,7 +119,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
 
         var reference = new DocumentReference();
         reference.setDocumentUniqueId(docEntry.getUniqueId());
-        reference.setRepositoryUniqueId("something");
+        reference.setRepositoryUniqueId(SubmissionSteps.REPOSITORY_UNIQUE_ID);
         var retrieve = new RetrieveDocumentSet();
         retrieve.getDocuments().add(reference);
         retrieve.getDocuments().add(reference);
@@ -130,6 +134,35 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         }
     }
 
+    /**
+     * Each requested document is answered on its own: one the repository does not have is reported in the
+     * response instead of failing the whole retrieval, and a found one keeps its MIME type.
+     */
+    @Test
+    void aRetrievalOfSomeUnknownDocumentsIsAPartialSuccess() {
+        var provide = newProvide();
+        var document = provide.getDocuments().get(0);
+        var docEntry = document.getDocumentEntry();
+        docEntry.getPatientId().setId(UUID.randomUUID().toString());
+        docEntry.setMimeType("text/x-tutorial");
+        docEntry.setHash(ContentUtils.sha1(document.getDataHandler()));
+        docEntry.setSize(ContentUtils.size(document.getDataHandler()));
+        var provided = send(iti41, provide, Response.class);
+        assertEquals(Status.SUCCESS, provided.getStatus(), provided.toString());
+
+        var retrieve = new RetrieveDocumentSet();
+        retrieve.getDocuments().add(reference(SubmissionSteps.REPOSITORY_UNIQUE_ID, docEntry.getUniqueId()));
+        retrieve.getDocuments().add(reference(SubmissionSteps.REPOSITORY_UNIQUE_ID, newOid()));
+        retrieve.getDocuments().add(reference("9.9.another.repository", docEntry.getUniqueId()));
+        var response = send(iti43, retrieve, RetrievedDocumentSet.class);
+
+        assertEquals(Status.PARTIAL_SUCCESS, response.getStatus(), response.toString());
+        assertEquals(1, response.getDocuments().size());
+        assertEquals("text/x-tutorial", response.getDocuments().get(0).getMimeType());
+        assertEquals(List.of(ErrorCode.DOCUMENT_UNIQUE_ID_ERROR, ErrorCode.UNKNOWN_REPOSITORY_ID),
+                response.getErrors().stream().map(ErrorInfo::getErrorCode).toList());
+    }
+
     // --- replacement --------------------------------------------------------------------------------
 
     /**
@@ -139,7 +172,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
     @Test
     void replaceDeprecatesTheOriginalAndItsAddendaAndCopiesFolderMembership() {
         // The original document, member of a folder
-        var register = SampleData.createRegisterDocumentSet();
+        var register = newRegister();
         var patientId = register.getSubmissionSet().getPatientId();
         patientId.setId(UUID.randomUUID().toString());
         register.getSubmissionSet().setUniqueId("1.2.42." + System.nanoTime());
@@ -174,7 +207,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
      */
     @Test
     void getQueriesFollowAssociations() {
-        var register = SampleData.createRegisterDocumentSet();
+        var register = newRegister();
         var patientId = register.getSubmissionSet().getPatientId();
         patientId.setId(UUID.randomUUID().toString());
         var setUniqueId = "1.2.47." + System.nanoTime();
@@ -237,14 +270,14 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
 
     @Test
     void anUnknownPatientIsRejected() {
-        var register = SampleData.createRegisterDocumentSet();
+        var register = newRegister();
         register.getSubmissionSet().getPatientId().setId("1111111");
         assertRejected(ValidationMessage.UNKNOWN_PATIENT_ID, send(iti42, register, Response.class));
     }
 
     @Test
     void aWrongHashIsRejected() {
-        var provide = SampleData.createProvideAndRegisterDocumentSet();
+        var provide = newProvide();
         provide.getSubmissionSet().getPatientId().setId(UUID.randomUUID().toString());
         provide.getDocuments().get(0).getDocumentEntry().setHash("0".repeat(40));
         assertRejected(ValidationMessage.INCORRECT_HASH, send(iti41, provide, Response.class));
@@ -252,7 +285,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
 
     @Test
     void aWrongSizeIsRejected() {
-        var provide = SampleData.createProvideAndRegisterDocumentSet();
+        var provide = newProvide();
         provide.getSubmissionSet().getPatientId().setId(UUID.randomUUID().toString());
         var document = provide.getDocuments().get(0);
         // the sample entry carries a hash of other content, which would be rejected first
@@ -266,13 +299,13 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         var uniqueId = "1.2.53." + System.nanoTime();
         var patient = UUID.randomUUID().toString();
 
-        var first = SampleData.createRegisterDocumentSet();
+        var first = newRegister();
         first.getSubmissionSet().getPatientId().setId(patient);
         first.getDocumentEntries().get(0).setUniqueId(uniqueId);
         first.getDocumentEntries().get(0).setHash("1".repeat(40));
         assertEquals(Status.SUCCESS, send(iti42, first, Response.class).getStatus());
 
-        var second = SampleData.createRegisterDocumentSet();
+        var second = newRegister();
         second.getSubmissionSet().getPatientId().setId(patient);
         second.getDocumentEntries().get(0).setUniqueId(uniqueId);
         second.getDocumentEntries().get(0).setHash("2".repeat(40));
@@ -289,12 +322,12 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
     void aProvideAndRegisterTheRegistryRejectsLeavesTheRepositoryAsItWas() {
         var patient = UUID.randomUUID().toString();
         var uniqueId = "1.2.55." + System.nanoTime();
-        var first = SampleData.createProvideAndRegisterDocumentSet();
+        var first = newProvide();
         prepare(first.getDocuments().get(0), patient, uniqueId);
         assertEquals(Status.SUCCESS, send(iti41, first, Response.class).getStatus());
 
         // the same unique ID with other content, together with a new document
-        var second = SampleData.createProvideAndRegisterDocumentSet();
+        var second = newProvide();
         var resubmitted = second.getDocuments().get(0);
         resubmitted.setContent(DataHandler.class, new DataHandler(new ByteArrayDataSource(
                 "other content".getBytes(StandardCharsets.UTF_8), "text/plain")));
@@ -316,6 +349,74 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         assertEquals(read(SampleData.createDataHandler()), read(originalRetrieved.getDocuments().get(0).getDataHandler()));
         var addedRetrieved = retrieve(added.getDocumentEntry().getUniqueId());
         assertNotEquals(Status.SUCCESS, addedRetrieved.getStatus(), addedRetrieved.toString());
+    }
+
+    /** A unique ID is taken once in the registry, whatever kind of entry took it first. */
+    @Test
+    void aUniqueIdAlreadyInTheRegistryIsRejected() {
+        var patient = UUID.randomUUID().toString();
+        var first = newRegister();
+        first.getSubmissionSet().getPatientId().setId(patient);
+        assertEquals(Status.SUCCESS, send(iti42, first, Response.class).getStatus());
+
+        var second = newRegister();
+        second.getSubmissionSet().getPatientId().setId(patient);
+        second.getSubmissionSet().setUniqueId(first.getSubmissionSet().getUniqueId());
+        var response = send(iti42, second, Response.class);
+
+        assertEquals(Status.FAILURE, response.getStatus(), response.toString());
+        assertEquals(ErrorCode.DUPLICATE_UNIQUE_ID_IN_REGISTRY, response.getErrors().get(0).getErrorCode());
+        // and nothing of the rejected submission was registered
+        assertEquals(1, findDocuments(first.getDocumentEntries().get(0).getPatientId(), APPROVED).size());
+    }
+
+    /**
+     * The same document may be submitted again, in a submission of its own, as long as it is identical.
+     * It is not registered twice: the second submission refers to the entry the first one registered.
+     */
+    @Test
+    void anIdenticalDocumentMayBeSubmittedAgainAndIsRegisteredOnce() {
+        var patient = UUID.randomUUID().toString();
+        var first = newRegister();
+        first.getSubmissionSet().getPatientId().setId(patient);
+        var registered = first.getDocumentEntries().get(0);
+        registered.setHash("1".repeat(40));
+        registered.setSize(42L);
+        assertEquals(Status.SUCCESS, send(iti42, first, Response.class).getStatus());
+
+        var second = newRegister();
+        second.getSubmissionSet().getPatientId().setId(patient);
+        var again = second.getDocumentEntries().get(0);
+        again.setUniqueId(registered.getUniqueId());
+        again.setHash("1".repeat(40));
+        again.setSize(42L);
+        var response = send(iti42, second, Response.class);
+        assertEquals(Status.SUCCESS, response.getStatus(), response.toString());
+
+        var found = findDocuments(registered.getPatientId(), APPROVED);
+        assertEquals(1, found.size(), found.toString());
+        // the submission set and the folder of each submission have it as a member
+        var query = new GetAssociationsQuery();
+        query.setUuids(List.of(found.get(0).getEntryUuid()));
+        var associations = query(query).getAssociations();
+        assertEquals(4, associations.stream()
+                .filter(association -> association.getTargetUuid().equals(found.get(0).getEntryUuid()))
+                .count(), associations.toString());
+    }
+
+    @Test
+    void associationsAreApproved() {
+        var register = newRegister();
+        register.getSubmissionSet().getPatientId().setId(UUID.randomUUID().toString());
+        assertEquals(Status.SUCCESS, send(iti42, register, Response.class).getStatus());
+
+        var registered = findDocuments(register.getSubmissionSet().getPatientId(), APPROVED).get(0);
+        var query = new GetAssociationsQuery();
+        query.setUuids(List.of(registered.getEntryUuid()));
+        var associations = query(query).getAssociations();
+
+        assertTrue(associations.size() >= 2, associations.toString());
+        associations.forEach(association -> assertEquals(APPROVED, association.getAvailabilityStatus()));
     }
 
     @Test
@@ -369,7 +470,7 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
 
     /** Registers a single document for a new patient and returns it as stored. */
     private DocumentEntry registerOriginal() {
-        var register = SampleData.createRegisterDocumentSet();
+        var register = newRegister();
         register.getSubmissionSet().getPatientId().setId(UUID.randomUUID().toString());
         register.getSubmissionSet().setUniqueId("1.2.50." + System.nanoTime());
         register.getFolders().get(0).setUniqueId("1.2.51." + System.nanoTime());
@@ -386,10 +487,17 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         docEntry.setSize(ContentUtils.size(document.getContent(DataHandler.class)));
     }
 
+    private static DocumentReference reference(String repositoryUniqueId, String documentUniqueId) {
+        var reference = new DocumentReference();
+        reference.setRepositoryUniqueId(repositoryUniqueId);
+        reference.setDocumentUniqueId(documentUniqueId);
+        return reference;
+    }
+
     private RetrievedDocumentSet retrieve(String uniqueId) {
         var reference = new DocumentReference();
         reference.setDocumentUniqueId(uniqueId);
-        reference.setRepositoryUniqueId("something");
+        reference.setRepositoryUniqueId(SubmissionSteps.REPOSITORY_UNIQUE_ID);
         var retrieve = new RetrieveDocumentSet();
         retrieve.getDocuments().add(reference);
         return send(iti43, retrieve, RetrievedDocumentSet.class);

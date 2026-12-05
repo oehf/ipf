@@ -48,7 +48,6 @@ import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStat
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus.DEPRECATED;
 import static org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet.supportiveBuilderWith;
 import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.DEPRECATED_OBJ_CANNOT_BE_TRANSFORMED;
-import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.DIFFERENT_HASH_CODE_IN_RESUBMISSION;
 import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.FOLDER_PATIENT_ID_WRONG;
 import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti41RequestValidator;
 import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti42RequestValidator;
@@ -56,8 +55,11 @@ import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.entries;
 import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.fail;
 import static org.openehealth.ipf.tutorials.xds.routes.RegRepProcessors.withSubmission;
 import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.checkPatientKnownTo;
+import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.checkUniqueIn;
+import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.isRegisteredIn;
 import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.registerIn;
 import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.removeStoredDocumentsFrom;
+import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.reuseRegisteredIn;
 import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.status;
 import static org.openehealth.ipf.tutorials.xds.submission.SubmissionSteps.storeDocumentIn;
 import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_ASSOCIATION_SOURCE;
@@ -157,8 +159,8 @@ public class Iti4142RouteBuilder extends RouteBuilder {
             // Further validation based on the registry content
             .to(
                 "direct:checkForAssociationToDeprecatedObject",
-                "direct:checkPatientIds",
-                "direct:checkHash")
+                "direct:checkPatientIds")
+            .process(withSubmission(checkUniqueIn(metadataStore)))
             // Collect what the submission adds and changes. Nothing is written yet, so a failure on the way
             // leaves the registry as it was. The associations come last: they are redirected to the UUIDs
             // the other entries were assigned.
@@ -205,16 +207,6 @@ public class Iti4142RouteBuilder extends RouteBuilder {
             .split(entries(SubmissionContext::getDocuments))
             .process(withSubmission(SubmissionSteps::checkHashAndSize));
 
-        // Resubmitted documents must have the same hash code as the version already in the store
-        from("direct:checkHash")
-            .split(entries(SubmissionContext::getDocumentEntries))
-            .process(withSubmission(search(FOR_DOCUMENT_ENTRY)
-                    .byUniqueId(context -> context.entry(DocumentEntry.class).getUniqueId())
-                    .withoutHash(context -> context.entry(DocumentEntry.class).getHash())
-                    .into(SubmissionContext::getDocsWithOtherHash)))
-            .split(entries(SubmissionContext::getDocsWithOtherHash))
-            .process(fail(DIFFERENT_HASH_CODE_IN_RESUBMISSION));
-
         // Make documents re-readable, otherwise we lose the content of the stream after the first read
         from("direct:makeDocsReReadable")
             .split(entries(SubmissionContext::getDocuments))
@@ -235,7 +227,13 @@ public class Iti4142RouteBuilder extends RouteBuilder {
         // Add all document entries
         from("direct:prepareDocEntries")
             .split(entries(SubmissionContext::getDocumentEntries))
-            .to("direct:prepareEntry");
+            .choice()
+                // A document submitted again is not registered twice; the submission refers to its entry
+                .when().body(SubmissionContext.class, isRegisteredIn(metadataStore)::test)
+                    .process(withSubmission(reuseRegisteredIn(metadataStore)))
+                .otherwise()
+                    .to("direct:prepareEntry")
+            .end();
 
         // Add all folders
         from("direct:prepareFolders")
@@ -259,6 +257,7 @@ public class Iti4142RouteBuilder extends RouteBuilder {
             .split(entries(SubmissionContext::getAssociations))
             .process(withSubmission(SubmissionSteps::assignUuid))
             .process(withSubmission(SubmissionSteps::changeAssociationUuids))
+            .process(withSubmission(status(APPROVED)))
             .process(withSubmission(SubmissionSteps::stage))
             .to("direct:checkReplace", "direct:updateTime");
 
@@ -288,6 +287,7 @@ public class Iti4142RouteBuilder extends RouteBuilder {
                     "urn:uuid:" + UUID.randomUUID(),
                     context.entry(Folder.class).getEntryUuid(),
                     context.getReplacingAssociation().getSourceUuid()))))
+            .process(withSubmission(status(APPROVED)))
             .process(withSubmission(SubmissionSteps::stage));
 
         // Deprecate all replaced documents
