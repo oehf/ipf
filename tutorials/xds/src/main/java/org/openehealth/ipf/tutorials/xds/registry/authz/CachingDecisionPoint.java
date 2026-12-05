@@ -29,7 +29,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
- * Remembers verdicts, so that the same object is decided once per requestor rather than once per page.
+ * This decision point remembers verdicts, so that the same object is decided once per requestor rather than
+ * once per page.
  * <p>
  * {@code startIndex = 100} means "the hundred-and-first document this requestor may see", and there is no
  * way to find it except to decide the hundred before it -- so over a sequence of pages the cost is

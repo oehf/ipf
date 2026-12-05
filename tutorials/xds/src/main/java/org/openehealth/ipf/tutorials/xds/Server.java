@@ -24,7 +24,7 @@ import java.io.File;
 import java.io.IOException;
 
 /**
- * Entry point for command line execution.
+ * This class starts the registry and repository from the command line.
  *
  * @author Jens Riemschneider
  */

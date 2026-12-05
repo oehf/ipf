@@ -79,7 +79,7 @@ import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR
 import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_SUBMISSION_SET;
 
 /**
- * The stored queries of the document registry (ITI-18).
+ * This service answers the stored queries of the document registry (ITI-18).
  * <p>
  * Each supported stored query is one method, which collects its results into the response by a sequence
  * of searches. The query is dispatched to it by the {@link Query.Visitor} of the query model, so a query

@@ -43,8 +43,8 @@ import java.util.stream.Collectors;
 import static org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet.supportiveBuilderWith;
 
 /**
- * The document repository: stores the documents of a Provide and Register Document Set (ITI-41) and
- * returns them for a Retrieve Document Set (ITI-43).
+ * This service is the document repository. It stores the documents of a Provide and Register Document Set
+ * (ITI-41) and returns them for a Retrieve Document Set (ITI-43).
  * <p>
  * The repository holds documents only. It knows nothing of the registry's metadata: whether a submission
  * is acceptable as far as the registry is concerned is for the registry to decide, when the repository

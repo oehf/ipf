@@ -26,8 +26,8 @@ import static org.openehealth.ipf.commons.ihe.xds.core.requests.query.SortOrderC
 import static org.openehealth.ipf.commons.ihe.xds.core.requests.query.SortOrderComparators.submissionSetComparator;
 
 /**
- * Serves the ordering half of the ordering and paging extension of ITI-18: the requested order arrives in
- * the {@code $XDSSortOrder} slot of the stored query.
+ * The result sorter serves the ordering half of the ordering and paging extension of ITI-18. The requested
+ * order arrives in the {@code $XDSSortOrder} slot of the stored query.
  * <p>
  * ITI-18 does not define it, so a registry is free to ignore it -- which is precisely why this reports
  * back what it did. Without {@code honoredSortOrder} a consumer cannot tell an applied order from an

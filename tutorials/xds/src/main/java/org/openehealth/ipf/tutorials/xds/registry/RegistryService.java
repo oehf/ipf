@@ -62,8 +62,8 @@ import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR
 import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_FOLDER;
 
 /**
- * The document registry's side of a Register Document Set (ITI-42): checks a submission against the
- * registry, works out what it adds and changes, and writes that all or nothing.
+ * This service is the document registry's side of a Register Document Set (ITI-42). It checks a submission
+ * against the registry, works out what the submission adds and changes, and writes that all or nothing.
  * <p>
  * Nothing is written until the whole submission was found valid, so a failure on the way leaves the
  * registry as it was, and a query never sees half a submission. Entries already registered that a

@@ -28,8 +28,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A submission while the registry processes it: the submitted entries, the entry UUIDs they are
- * registered under, and the changes the submission makes to the registry.
+ * A submission context holds a submission while the registry processes it: the submitted entries, the
+ * entry UUIDs they are registered under, and the changes the submission makes to the registry.
  *
  * @author Christian Ohr
  * @since 6.2

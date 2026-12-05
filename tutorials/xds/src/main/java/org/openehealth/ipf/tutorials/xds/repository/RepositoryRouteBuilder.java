@@ -33,9 +33,10 @@ import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti4
 import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti43ResponseValidator;
 
 /**
- * Routes of the document repository: Provide and Register Document Set (ITI-41) and Retrieve Document Set
- * (ITI-43). The repository itself is the {@link RepositoryService}; the routes validate, call it, and
- * register the metadata of a submission with the registry.
+ * This route builder defines the routes of the document repository: Provide and Register Document Set
+ * (ITI-41) and Retrieve Document Set (ITI-43). The repository itself is the {@link RepositoryService}; the
+ * routes validate requests and responses, call it, and register the metadata of a submission with the
+ * registry.
  *
  * @author Jens Riemschneider
  * @author Christian Ohr

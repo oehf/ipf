@@ -18,7 +18,7 @@ package org.openehealth.ipf.tutorials.xds.registry.patient;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
 
 /**
- * The patients the registry knows in its affinity domain.
+ * This interface tells which patients the registry knows in its affinity domain.
  * <p>
  * An XDS registry accepts submissions only for patients it knows, and rejects any other with
  * {@code XDSUnknownPatientId}. It learns them from a Patient Identity Source, through a patient identity

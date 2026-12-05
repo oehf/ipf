@@ -48,7 +48,8 @@ import static org.openehealth.ipf.tutorials.xds.registry.search.Comparators.matc
 import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.statusOf;
 
 /**
- * A search in the {@link MetadataStore}, as a step on a context object of type {@code C}:
+ * A search looks up entries in the {@link MetadataStore}, reading its parameters from a context object of
+ * type {@code C}:
  * <pre>{@code
  * Search<QueryContext, DocumentEntry, DocumentEntry> findDocuments = Search.search(FOR_DOCUMENT_ENTRY, metadataStore)
  *         .byQuery(QueryContext::query)

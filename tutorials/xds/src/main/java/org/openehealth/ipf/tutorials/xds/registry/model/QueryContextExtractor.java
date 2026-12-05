@@ -24,7 +24,8 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Reads something out of a {@link QueryContext}, such as a list of the response under construction.
+ * An extractor reads something out of a {@link QueryContext}, such as a list of the response under
+ * construction.
  * Searches read their keys through it and collect their results into it. The query parameters are read
  * from the typed query instead, which the stored query service is handed by the query's visitor.
  *

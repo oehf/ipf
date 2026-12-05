@@ -26,7 +26,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The documents of the repository, in memory.
+ * This store keeps the documents of the repository in memory.
  *
  * @author Jens Riemschneider
  * @author Christian Ohr

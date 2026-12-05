@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Decides which of a block of registry objects a requestor may see.
+ * A decision point decides which of a block of registry objects a requestor may see.
  * <p>
  * Most registries authorize per document against an inbound SAML or JWT token, and the decision is the
  * expensive part of the transaction: a call out of process, a policy set to evaluate, possibly a consent

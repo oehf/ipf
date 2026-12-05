@@ -27,8 +27,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * The changes a submission makes to the registry, collected while the submission is processed and written
- * at its end, all or nothing.
+ * An update holds the changes a submission makes to the registry. It is filled while the submission is
+ * processed, and written at its end, all or nothing.
  * <p>
  * Collecting them first means that nothing is written until the whole submission was found valid, and
  * that a query never sees half of it. It also means that existing entries are never changed in place by

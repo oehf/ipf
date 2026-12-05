@@ -35,9 +35,9 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /**
- * Serves the paging half of the ordering and paging extension of ITI-18 -- the requested window arrives in
- * the ebRS pagination attributes of the AdhocQueryRequest -- and enforces the result set against the
- * {@link AuthorizationDecisionPoint} on the way.
+ * The result pager serves the paging half of the ordering and paging extension of ITI-18, and enforces the
+ * result set against the {@link AuthorizationDecisionPoint} on the way. The requested window arrives in the
+ * ebRS pagination attributes of the AdhocQueryRequest.
  * <p>
  * Windowing only happens for queries that return a single kind of object, which
  * {@link QueryType#isPageable()} decides. A query such as GetSubmissionSetAndContents returns sets,

@@ -39,7 +39,7 @@ import static org.openehealth.ipf.tutorials.xds.registry.search.Comparators.matc
 import static org.openehealth.ipf.tutorials.xds.registry.search.Comparators.none;
 
 /**
- * Matches stored entries against the parameters of the Find... stored queries.
+ * The query matcher matches stored entries against the parameters of the Find... stored queries.
  *
  * @author Jens Riemschneider
  */

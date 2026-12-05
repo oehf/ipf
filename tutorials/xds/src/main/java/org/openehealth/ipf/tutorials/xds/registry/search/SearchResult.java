@@ -25,7 +25,8 @@ import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore;
 import java.util.function.Function;
 
 /**
- * What a {@link Search} looks for in the {@link MetadataStore}, and what it collects of each entry it finds.
+ * A search result says what a {@link Search} looks for in the {@link MetadataStore}, and what it collects of
+ * each entry it finds.
  *
  * @param <E> the type of the stored entries searched for
  * @param <R> the type of the results collected

@@ -22,7 +22,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
 import java.util.Set;
 
 /**
- * Knows every patient except those configured as unknown.
+ * This implementation knows every patient except those configured as unknown.
  * <p>
  * It stands in for the patient identity feed this tutorial does not have. A real registry knows only the
  * patients it was fed and rejects everything else; this one turns that around, so that the tutorial

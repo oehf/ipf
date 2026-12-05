@@ -25,7 +25,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 
 /**
- * Access to the attributes that all metadata entries have. Document entries, folders and submission sets
+ * These helpers access the attributes that all metadata entries have. Document entries, folders and submission sets
  * are {@link XDSMetaClass}es, but {@link Association}s are not, so there is no common type to call them
  * on.
  *

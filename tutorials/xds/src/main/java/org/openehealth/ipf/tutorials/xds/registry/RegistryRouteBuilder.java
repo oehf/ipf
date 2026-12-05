@@ -29,9 +29,9 @@ import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti4
 import static org.openehealth.ipf.platform.camel.ihe.xds.XdsCamelValidators.iti42ResponseValidator;
 
 /**
- * Routes of the document registry: Register Document Set (ITI-42) and Registry Stored Query (ITI-18). The
- * registry itself is the {@link RegistryService} and the {@link StoredQueryService}; the routes validate
- * and call them.
+ * This route builder defines the routes of the document registry: Register Document Set (ITI-42) and
+ * Registry Stored Query (ITI-18). The registry itself is the {@link RegistryService} and the
+ * {@link StoredQueryService}; the routes validate requests and responses and call them.
  *
  * @author Jens Riemschneider
  * @author Christian Ohr

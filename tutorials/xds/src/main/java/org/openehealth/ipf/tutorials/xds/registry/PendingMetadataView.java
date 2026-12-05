@@ -29,7 +29,7 @@ import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.e
 import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.setStatus;
 
 /**
- * What the searches of a registration search in.
+ * This view of the registry is what the searches of a registration run against.
  * <p>
  * A submission is written to the {@link MetadataStore} only at its very end, all or nothing. Until then,
  * the store knows nothing of it. But registering a submission involves searches that must also find the

@@ -25,7 +25,7 @@ import java.util.function.Function;
 import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.entryUuidOf;
 
 /**
- * Projections of the results of a stored query to the form the request asks for.
+ * These projections turn the results of a stored query into the form the request asks for.
  *
  * @author Jens Riemschneider
  * @author Christian Ohr

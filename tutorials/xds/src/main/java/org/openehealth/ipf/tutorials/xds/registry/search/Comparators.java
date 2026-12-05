@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Comparisons of query parameters with the metadata of stored entries.
+ * These comparisons match query parameters against the metadata of stored entries.
  * <p>
  * Unless stated otherwise, a query parameter that is {@code null} constrains nothing, so the comparison
  * succeeds.

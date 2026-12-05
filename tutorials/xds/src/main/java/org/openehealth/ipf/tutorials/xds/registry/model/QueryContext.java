@@ -24,8 +24,8 @@ import org.openehealth.ipf.commons.ihe.xds.core.responses.QueryResponse;
 import java.util.Objects;
 
 /**
- * A stored query while the registry answers it: the request, the response under construction, and who
- * the query arrived on behalf of.
+ * A query context holds a stored query while the registry answers it: the request, the response under
+ * construction, and who the query arrived on behalf of.
  *
  * @author Christian Ohr
  * @since 6.2

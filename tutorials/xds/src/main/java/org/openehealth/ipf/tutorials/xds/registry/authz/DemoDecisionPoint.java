@@ -28,12 +28,12 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
- * A decision point that permits everything, and counts what it was asked.
+ * This decision point permits everything, and counts what it was asked.
  * <p>
  * It stands in for the thing this tutorial deliberately does not have: a policy decision point that
  * evaluates consent for one document and one requestor. Permitting everything keeps the tutorial's
  * behavior unchanged for anyone not interested in enforcement, while the counters make the quantity
- * {@link AuthorizedPager} minimises -- decisions taken for documents that do not end up in the response
+ * {@link AuthorizedPager} minimizes -- decisions taken for documents that do not end up in the response
  * -- visible in the log and assertable in a test.
  * <p>
  * A {@link #rule} can be installed to deny entries, which is how a demonstration shows that a page stays

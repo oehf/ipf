@@ -27,7 +27,8 @@ import java.util.function.Predicate;
 import org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries;
 
 /**
- * The metadata of the registry: document entries, folders, submission sets and associations.
+ * A metadata store holds the metadata of the registry: document entries, folders, submission sets and
+ * associations.
  * <p>
  * Metadata entries are {@link XDSMetaClass} instances (document entries, folders and submission sets)
  * and {@link Association}s, which share no common type -- hence {@code Object} in this interface. Each

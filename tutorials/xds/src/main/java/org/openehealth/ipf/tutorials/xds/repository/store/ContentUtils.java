@@ -24,7 +24,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * Utility functionality for document content.
+ * These utilities read, measure and hash the content of documents.
  *
  * @author Jens Riemschneider
  */

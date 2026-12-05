@@ -22,7 +22,7 @@ import java.util.Collection;
 import java.util.Optional;
 
 /**
- * The documents of the repository, by the unique ID of their document entry.
+ * A document store holds the documents of the repository, by the unique ID of their document entry.
  *
  * @author Jens Riemschneider
  * @author Christian Ohr

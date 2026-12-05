@@ -41,7 +41,7 @@ import java.util.Arrays;
 import java.util.stream.Collectors;
 
 /**
- * The metadata of the registry, in memory. It keeps copies of what it is given and hands out copies of what
+ * This store keeps the metadata of the registry in memory. It keeps copies of what it is given and hands out copies of what
  * it holds, so that nothing outside can change a stored entry.
  *
  * @author Jens Riemschneider

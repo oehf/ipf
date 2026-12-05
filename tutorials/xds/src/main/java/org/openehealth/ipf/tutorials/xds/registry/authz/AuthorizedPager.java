@@ -25,7 +25,7 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Fills one window of an authorized result set, deciding as few registry objects as it can.
+ * This pager fills one window of an authorized result set, and decides as few registry objects as it can.
  * <p>
  * Two result sets are in play. The <em>match set</em> is what the query filter selects, in the requested
  * order; the <em>authorized set</em> is the subsequence of it the requestor may see. The window
