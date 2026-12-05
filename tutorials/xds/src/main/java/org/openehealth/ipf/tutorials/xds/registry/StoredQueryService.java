@@ -56,27 +56,27 @@ import org.openehealth.ipf.commons.ihe.xds.core.requests.query.SubscriptionForSu
 import org.openehealth.ipf.commons.ihe.xds.core.responses.QueryResponse;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
-import org.openehealth.ipf.tutorials.xds.model.QueryContext;
-import org.openehealth.ipf.tutorials.xds.search.ResultPager;
-import org.openehealth.ipf.tutorials.xds.search.ResultSorter;
-import org.openehealth.ipf.tutorials.xds.search.Search;
-import org.openehealth.ipf.tutorials.xds.search.SearchResult;
-import org.openehealth.ipf.tutorials.xds.store.MetadataStore;
+import org.openehealth.ipf.tutorials.xds.registry.model.QueryContext;
+import org.openehealth.ipf.tutorials.xds.registry.search.ResultPager;
+import org.openehealth.ipf.tutorials.xds.registry.search.ResultSorter;
+import org.openehealth.ipf.tutorials.xds.registry.search.Search;
+import org.openehealth.ipf.tutorials.xds.registry.search.SearchResult;
+import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore;
 
 import java.util.List;
 
 import static org.openehealth.ipf.commons.ihe.xds.core.responses.Status.SUCCESS;
-import static org.openehealth.ipf.tutorials.xds.model.QueryContextExtractor.ASSOCIATIONS;
-import static org.openehealth.ipf.tutorials.xds.model.QueryContextExtractor.DOCUMENTS;
-import static org.openehealth.ipf.tutorials.xds.model.QueryContextExtractor.FOLDERS;
-import static org.openehealth.ipf.tutorials.xds.model.QueryContextExtractor.SUBMISSION_SETS;
-import static org.openehealth.ipf.tutorials.xds.search.ResultProjection.toObjectRefs;
-import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_ASSOCIATION;
-import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_ASSOCIATION_SOURCE;
-import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_ASSOCIATION_TARGET;
-import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_DOCUMENT_ENTRY;
-import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_FOLDER;
-import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_SUBMISSION_SET;
+import static org.openehealth.ipf.tutorials.xds.registry.model.QueryContextExtractor.ASSOCIATIONS;
+import static org.openehealth.ipf.tutorials.xds.registry.model.QueryContextExtractor.DOCUMENTS;
+import static org.openehealth.ipf.tutorials.xds.registry.model.QueryContextExtractor.FOLDERS;
+import static org.openehealth.ipf.tutorials.xds.registry.model.QueryContextExtractor.SUBMISSION_SETS;
+import static org.openehealth.ipf.tutorials.xds.registry.search.ResultProjection.toObjectRefs;
+import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_ASSOCIATION;
+import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_ASSOCIATION_SOURCE;
+import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_ASSOCIATION_TARGET;
+import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_DOCUMENT_ENTRY;
+import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_FOLDER;
+import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_SUBMISSION_SET;
 
 /**
  * The stored queries of the document registry (ITI-18).

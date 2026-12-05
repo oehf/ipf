@@ -43,8 +43,8 @@ import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocumentSet;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
-import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
-import org.openehealth.ipf.tutorials.xds.helper.ContentUtils;
+import org.openehealth.ipf.tutorials.xds.repository.store.ByteArrayDataSource;
+import org.openehealth.ipf.tutorials.xds.repository.store.ContentUtils;
 import org.openehealth.ipf.tutorials.xds.repository.RepositoryService;
 
 import java.nio.charset.StandardCharsets;

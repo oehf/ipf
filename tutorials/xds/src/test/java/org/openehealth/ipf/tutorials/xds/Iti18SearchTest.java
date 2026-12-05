@@ -33,8 +33,8 @@ import org.openehealth.ipf.commons.ihe.xds.core.requests.query.QueryList;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.QueryResponse;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
-import org.openehealth.ipf.tutorials.xds.helper.ContentUtils;
-import org.openehealth.ipf.tutorials.xds.store.MetadataStore;
+import org.openehealth.ipf.tutorials.xds.repository.store.ContentUtils;
+import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore;
 
 import java.util.HashSet;
 import java.util.List;
@@ -312,7 +312,7 @@ class Iti18SearchTest extends XdsServerTestBase {
         onDemand.setHash(null);
         onDemand.setSize(null);
         onDemand.setLegalAuthenticator(null);
-        appContext.getBean("dataStore", MetadataStore.class).store(onDemand);
+        appContext.getBean("metadataStore", MetadataStore.class).store(onDemand);
     }
 
     private QueryResponse excludeQuery(Identifiable patientId, Consumer<FindDocumentsExcludeQuery> parameters) {

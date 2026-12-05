@@ -29,9 +29,9 @@ import org.openehealth.ipf.commons.ihe.xds.core.responses.ErrorCode;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
-import org.openehealth.ipf.tutorials.xds.model.MetadataUpdate;
-import org.openehealth.ipf.tutorials.xds.patient.DemoKnownPatients;
-import org.openehealth.ipf.tutorials.xds.store.InMemoryDataStore;
+import org.openehealth.ipf.tutorials.xds.registry.model.MetadataUpdate;
+import org.openehealth.ipf.tutorials.xds.registry.patient.DemoKnownPatients;
+import org.openehealth.ipf.tutorials.xds.registry.store.InMemoryMetadataStore;
 
 import java.util.List;
 import java.util.Set;
@@ -52,7 +52,7 @@ class RegistryServiceTest {
 
     private static final AtomicLong OIDS = new AtomicLong();
 
-    private final InMemoryDataStore store = new InMemoryDataStore();
+    private final InMemoryMetadataStore store = new InMemoryMetadataStore();
     private final RegistryService registry = new RegistryService();
 
     @BeforeEach

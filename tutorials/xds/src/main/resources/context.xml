@@ -48,37 +48,37 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
          which is this same server. xds.port is the port the server listens on, and xds.secure whether it
          serves TLS, both set by whoever starts it. A secure endpoint uses the one SSLContextParameters bean
          below. -->
-    <bean id="repositoryRouteBuilder" class="org.openehealth.ipf.tutorials.xds.routes.RepositoryRouteBuilder">
+    <bean id="repositoryRouteBuilder" class="org.openehealth.ipf.tutorials.xds.repository.RepositoryRouteBuilder">
         <property name="repositoryService" ref="repositoryService"/>
         <property name="registryEndpoint"
                   value="xds-iti42://localhost:${xds.port:9091}/xds-iti42?secure=${xds.secure:false}&amp;features=#loggingFeature"/>
     </bean>
 
     <bean id="repositoryService" class="org.openehealth.ipf.tutorials.xds.repository.RepositoryService">
-        <property name="documentStore" ref="dataStore"/>
+        <property name="documentStore" ref="documentStore"/>
     </bean>
 
     <!-- ===== Document registry: ITI-42 and ITI-18 -->
 
-    <bean id="registryRouteBuilder" class="org.openehealth.ipf.tutorials.xds.routes.RegistryRouteBuilder">
+    <bean id="registryRouteBuilder" class="org.openehealth.ipf.tutorials.xds.registry.RegistryRouteBuilder">
         <property name="registryService" ref="registryService"/>
         <property name="storedQueryService" ref="storedQueryService"/>
     </bean>
 
     <bean id="registryService" class="org.openehealth.ipf.tutorials.xds.registry.RegistryService">
-        <property name="metadataStore" ref="dataStore"/>
+        <property name="metadataStore" ref="metadataStore"/>
         <property name="knownPatients" ref="knownPatients"/>
     </bean>
 
     <bean id="storedQueryService" class="org.openehealth.ipf.tutorials.xds.registry.StoredQueryService">
-        <property name="metadataStore" ref="dataStore"/>
+        <property name="metadataStore" ref="metadataStore"/>
         <property name="resultPager" ref="resultPager"/>
     </bean>
 
     <!-- The patients the registry accepts submissions for. A real registry learns them from a patient
          identity feed (ITI-8 or ITI-44), which this tutorial does not have; this one knows every patient
          except the ones listed, so that the XDSUnknownPatientId error can be demonstrated. -->
-    <bean id="knownPatients" class="org.openehealth.ipf.tutorials.xds.patient.DemoKnownPatients">
+    <bean id="knownPatients" class="org.openehealth.ipf.tutorials.xds.registry.patient.DemoKnownPatients">
         <property name="unknownPatientIds">
             <set>
                 <value>1111111</value>
@@ -112,7 +112,7 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
 
     <!-- Enforces the policy over the results of a stored query and cuts them to the window the consumer
          asked for. A total result count is only reported up to the threshold. -->
-    <bean id="resultPager" class="org.openehealth.ipf.tutorials.xds.search.ResultPager">
+    <bean id="resultPager" class="org.openehealth.ipf.tutorials.xds.registry.search.ResultPager">
         <property name="pager" ref="authorizedPager"/>
         <property name="totalCountThreshold" value="50"/>
     </bean>
@@ -121,22 +121,21 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
          per document and per requestor, and is the expensive part of the transaction; this one permits
          everything and counts what it was asked, so that the economy of the paging strategy can be
          demonstrated. The pager fills a window by deciding as few entries as it can. -->
-    <bean id="decisionPoint" class="org.openehealth.ipf.tutorials.xds.authz.DemoDecisionPoint"/>
+    <bean id="decisionPoint" class="org.openehealth.ipf.tutorials.xds.registry.authz.DemoDecisionPoint"/>
 
     <!-- Remembers verdicts, so that paging to the second page does not decide the first one again. Sits
          between the pager and the decision point, so neither knows about it. -->
-    <bean id="cachingDecisionPoint" class="org.openehealth.ipf.tutorials.xds.authz.CachingDecisionPoint">
+    <bean id="cachingDecisionPoint" class="org.openehealth.ipf.tutorials.xds.registry.authz.CachingDecisionPoint">
         <property name="delegate" ref="decisionPoint"/>
     </bean>
 
-    <bean id="authorizedPager" class="org.openehealth.ipf.tutorials.xds.authz.AuthorizedPager">
+    <bean id="authorizedPager" class="org.openehealth.ipf.tutorials.xds.registry.authz.AuthorizedPager">
         <property name="decisionPoint" ref="cachingDecisionPoint"/>
     </bean>
 
-    <!-- The store that contains all the in-memory documents and their metadata. It serves as the metadata
-         store of the registry and the document store of the repository at once, as this server is both;
-         a deployment with separate registry and repository wires a store of each kind. -->
-    <bean id="dataStore" class="org.openehealth.ipf.tutorials.xds.store.InMemoryDataStore" />
+    <!-- The metadata of the registry and the documents of the repository, both in memory -->
+    <bean id="metadataStore" class="org.openehealth.ipf.tutorials.xds.registry.store.InMemoryMetadataStore"/>
+    <bean id="documentStore" class="org.openehealth.ipf.tutorials.xds.repository.store.InMemoryDocumentStore"/>
 
     <!-- Auditing -->
     <bean id="auditContext" class="org.openehealth.ipf.commons.audit.DefaultAuditContext">

@@ -29,7 +29,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.requests.query.QueryReturnType;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
-import org.openehealth.ipf.tutorials.xds.store.InMemoryDataStore;
+import org.openehealth.ipf.tutorials.xds.registry.store.InMemoryMetadataStore;
 
 import java.util.List;
 
@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class StoredQueryServiceTest {
 
-    private final InMemoryDataStore store = new InMemoryDataStore();
+    private final InMemoryMetadataStore store = new InMemoryMetadataStore();
     private final StoredQueryService storedQueries = new StoredQueryService();
     private RegisterDocumentSet registered;
 

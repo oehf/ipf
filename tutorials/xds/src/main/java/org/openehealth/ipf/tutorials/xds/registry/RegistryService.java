@@ -30,13 +30,13 @@ import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Severity;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
-import org.openehealth.ipf.tutorials.xds.model.SubmissionContext;
-import org.openehealth.ipf.tutorials.xds.patient.DemoKnownPatients;
-import org.openehealth.ipf.tutorials.xds.patient.KnownPatients;
-import org.openehealth.ipf.tutorials.xds.search.Search;
-import org.openehealth.ipf.tutorials.xds.search.SearchResult;
-import org.openehealth.ipf.tutorials.xds.store.MetadataStore;
-import org.openehealth.ipf.tutorials.xds.store.MetadataStore.Index;
+import org.openehealth.ipf.tutorials.xds.registry.model.SubmissionContext;
+import org.openehealth.ipf.tutorials.xds.registry.patient.DemoKnownPatients;
+import org.openehealth.ipf.tutorials.xds.registry.patient.KnownPatients;
+import org.openehealth.ipf.tutorials.xds.registry.search.Search;
+import org.openehealth.ipf.tutorials.xds.registry.search.SearchResult;
+import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore;
+import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore.Index;
 
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -52,12 +52,12 @@ import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType.
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus.APPROVED;
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus.DEPRECATED;
 import static org.openehealth.ipf.commons.ihe.xds.core.responses.Status.SUCCESS;
-import static org.openehealth.ipf.tutorials.xds.model.MetadataEntries.entryUuidOf;
-import static org.openehealth.ipf.tutorials.xds.model.MetadataEntries.setEntryUuid;
-import static org.openehealth.ipf.tutorials.xds.model.MetadataEntries.setStatus;
-import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_ASSOCIATION_SOURCE;
-import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_DOCUMENT_ENTRY;
-import static org.openehealth.ipf.tutorials.xds.search.SearchResult.FOR_FOLDER;
+import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.entryUuidOf;
+import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.setEntryUuid;
+import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.setStatus;
+import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_ASSOCIATION_SOURCE;
+import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_DOCUMENT_ENTRY;
+import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_FOLDER;
 
 /**
  * The document registry's side of a Register Document Set (ITI-42): checks a submission against the

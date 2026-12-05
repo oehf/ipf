@@ -30,9 +30,9 @@ import org.openehealth.ipf.commons.ihe.xds.core.responses.RetrievedDocument;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
-import org.openehealth.ipf.tutorials.xds.helper.ByteArrayDataSource;
-import org.openehealth.ipf.tutorials.xds.helper.ContentUtils;
-import org.openehealth.ipf.tutorials.xds.store.InMemoryDataStore;
+import org.openehealth.ipf.tutorials.xds.repository.store.ByteArrayDataSource;
+import org.openehealth.ipf.tutorials.xds.repository.store.ContentUtils;
+import org.openehealth.ipf.tutorials.xds.repository.store.InMemoryDocumentStore;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -53,7 +53,7 @@ class RepositoryServiceTest {
 
     private static final String REPOSITORY = "1.2.3.repository";
 
-    private final InMemoryDataStore store = new InMemoryDataStore();
+    private final InMemoryDocumentStore store = new InMemoryDocumentStore();
     private final RepositoryService repository = new RepositoryService();
 
     @BeforeEach

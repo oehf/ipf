@@ -31,7 +31,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.requests.query.QueryReturnType;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.QueryResponse;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Response;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
-import org.openehealth.ipf.tutorials.xds.helper.ContentUtils;
+import org.openehealth.ipf.tutorials.xds.repository.store.ContentUtils;
 import org.springframework.web.context.support.WebApplicationContextUtils;
 
 import java.util.List;

@@ -16,7 +16,7 @@
 package org.openehealth.ipf.tutorials.xds;
 
 import org.junit.jupiter.api.Test;
-import org.openehealth.ipf.tutorials.xds.store.InMemoryDataStore;
+import org.openehealth.ipf.tutorials.xds.registry.store.InMemoryMetadataStore;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -32,11 +32,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Keeps the parts of the tutorial where they belong, by what their compiled classes refer to:
  * <ul>
- *     <li>Only the route builders and their adapters in {@code routes} may use Camel. Everything else -- the
- *     model, the services, the searches, the store, the authorization -- is plain Java that can be tested
- *     without a Camel context.</li>
- *     <li>The repository holds documents only, and must not reach into the registry's metadata. Whether a
- *     submission is acceptable as far as metadata is concerned is for the registry to decide.</li>
+ *     <li>Only the route builders may use Camel. Each lives next to the service it routes to, and everything
+ *     else -- the model, the services, the searches, the store, the authorization -- is plain Java that can
+ *     be tested without a Camel context.</li>
+ *     <li>Registry and repository are separate IHE actors, and neither may refer to the other. They only
+ *     meet over the wire: the repository registers the metadata of a submission with the registry through
+ *     ITI-42, wherever that registry runs.</li>
  * </ul>
  *
  * @author Christian Ohr
@@ -47,22 +48,29 @@ class ArchitectureTest {
 
     @Test
     void onlyTheRoutesUseCamel() throws IOException {
-        var routes = ROOT.resolve("routes");
-        assertEquals(List.of(), classesReferring("org/apache/camel/", file -> !file.startsWith(routes)),
-                "Camel used outside the routes package");
+        assertEquals(List.of(), classesReferring("org/apache/camel/", file -> !isRouteBuilder(file)),
+                "Camel used outside the route builders");
         // the check itself must be able to see Camel, or it passes for the wrong reason
-        assertTrue(refersTo(routes.resolve("RepositoryRouteBuilder.class"), "org/apache/camel/"),
+        assertTrue(refersTo(ROOT.resolve("repository/RepositoryRouteBuilder.class"), "org/apache/camel/"),
                 "the check does not find Camel at all");
     }
 
     @Test
-    void theRepositoryDoesNotUseTheRegistrysMetadata() throws IOException {
+    void registryAndRepositoryDoNotReferToEachOther() throws IOException {
+        var registry = ROOT.resolve("registry");
         var repository = ROOT.resolve("repository");
-        var metadataStore = "org/openehealth/ipf/tutorials/xds/store/MetadataStore";
-        assertEquals(List.of(), classesReferring(metadataStore, file -> file.startsWith(repository)),
-                "the repository uses the metadata store");
-        assertTrue(refersTo(ROOT.resolve("store/InMemoryDataStore.class"), metadataStore),
-                "the check does not find the metadata store at all");
+        assertEquals(List.of(), classesReferring("org/openehealth/ipf/tutorials/xds/registry/", file -> file.startsWith(repository)),
+                "the repository refers to the registry");
+        assertEquals(List.of(), classesReferring("org/openehealth/ipf/tutorials/xds/repository/", file -> file.startsWith(registry)),
+                "the registry refers to the repository");
+        // the check itself must be able to see a reference within a domain, or it passes for the wrong reason
+        assertTrue(refersTo(registry.resolve("RegistryService.class"), "org/openehealth/ipf/tutorials/xds/registry/store/"),
+                "the check does not find references at all");
+    }
+
+    /** A route builder, or one of its nested classes such as a lambda's. */
+    private static boolean isRouteBuilder(Path classFile) {
+        return classFile.getFileName().toString().matches("\\w+RouteBuilder(\\$.*)?\\.class");
     }
 
     /** @return the classes among those selected that refer to the given class or package */
@@ -89,7 +97,7 @@ class ArchitectureTest {
 
     private static Path classes() {
         try {
-            return Path.of(InMemoryDataStore.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            return Path.of(InMemoryMetadataStore.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         } catch (URISyntaxException e) {
             throw new IllegalStateException(e);
         }
