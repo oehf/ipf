@@ -25,6 +25,11 @@
     </Appenders>
     
     <Loggers>
+        <!-- Tests send malformed syslog messages and use unreachable destinations on purpose -->
+        <Logger name="org.openehealth.ipf.commons.audit.server.support.SyslogDetailsBuilder" level="ERROR"/>
+        <Logger name="org.openehealth.ipf.commons.audit.handler.LoggingAuditExceptionHandler" level="ERROR"/>
+        <Logger name="org.mockserver" level="WARN"/>
+        <Logger name="org.apache.activemq" level="WARN"/>
         <Root level="INFO">
             <AppenderRef ref="CONSOLE"/>
         </Root>

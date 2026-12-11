@@ -21,7 +21,6 @@ import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.handler.DefaultTracingObservationHandler;
 import io.micrometer.tracing.handler.PropagatingReceiverTracingObservationHandler;
 import io.micrometer.tracing.handler.PropagatingSenderTracingObservationHandler;
-import io.micrometer.tracing.otel.bridge.ArrayListSpanProcessor;
 import io.micrometer.tracing.otel.bridge.OtelBaggageManager;
 import io.micrometer.tracing.otel.bridge.OtelCurrentTraceContext;
 import io.micrometer.tracing.otel.bridge.OtelPropagator;
@@ -29,6 +28,8 @@ import io.micrometer.tracing.otel.bridge.OtelTracer;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -59,7 +60,7 @@ public final class OpenTelemetryObservations {
             return;
         }
         var tracerProvider = SdkTracerProvider.builder()
-            .addSpanProcessor(new ArrayListSpanProcessor())
+            .addSpanProcessor(SimpleSpanProcessor.create(SpanExporter.noop()))
             .build();
         var otelTracer = tracerProvider.get("ipf-xds-test");
         var currentTraceContext = new OtelCurrentTraceContext();
