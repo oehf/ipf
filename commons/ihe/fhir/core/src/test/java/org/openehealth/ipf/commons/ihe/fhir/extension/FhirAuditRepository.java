@@ -8,7 +8,6 @@ import io.undertow.servlet.api.InstanceHandle;
 import net.java.quickcheck.generator.PrimitiveGenerators;
 import org.hl7.fhir.r4.model.AuditEvent;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
-import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.openehealth.ipf.commons.core.ssl.CustomTlsParameters;
 import org.openehealth.ipf.commons.core.ssl.TlsParameters;
@@ -17,7 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
 
-import java.net.ServerSocket;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.file.Paths;
 import java.util.List;
@@ -27,7 +26,7 @@ import static io.undertow.servlet.Servlets.deployment;
 import static io.undertow.servlet.Servlets.servlet;
 import static org.junit.jupiter.api.extension.ExtensionContext.Namespace.GLOBAL;
 
-public class FhirAuditRepository implements BeforeAllCallback, BeforeEachCallback {
+public class FhirAuditRepository implements BeforeAllCallback {
     private static Undertow server;
     private ExtensionContext extensionContext;
     private static FhirAuditServer fhirAuditServer;
@@ -67,45 +66,40 @@ public class FhirAuditRepository implements BeforeAllCallback, BeforeEachCallbac
         this.extensionContext = extensionContext;
         if (hasStartedUndertow()) return;
 
-        httpsPort = freePort();
         contextPath = PrimitiveGenerators.letterStrings(10, 10).next();
+        startServer();
         registerShutdownHook();
     }
 
-    private int freePort() throws Exception {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            socket.setReuseAddress(true);
-            return socket.getLocalPort();
-        }
-    }
+    /**
+     * Lets the operating system choose the port when the server binds it, and publishes the port only then. Choosing a
+     * free port first and binding it later lets another socket take the port in between.
+     */
+    private void startServer() throws Exception {
+        fhirAuditServer = new FhirAuditServer();
+        var servletBuilder = deployment()
+            .setClassLoader(FhirAuditRepository.class.getClassLoader())
+            .setContextPath("/" + contextPath)
+            .setDeploymentName("FHIR-Deployment")
+            .addServlets(
+                servlet("FhirAuditServer", FhirAuditServer.class, new FhirServletInitiator(fhirAuditServer))
+            .addMapping("/*"));
 
-    @Override
-    public void beforeEach(ExtensionContext extensionContext) throws Exception {
-        if (server == null) {
-            fhirAuditServer = new FhirAuditServer();
-            var servletBuilder = deployment()
-                .setClassLoader(FhirAuditRepository.class.getClassLoader())
-                .setContextPath("/" + contextPath)
-                .setDeploymentName("FHIR-Deployment")
-                .addServlets(
-                    servlet("FhirAuditServer", FhirAuditServer.class, new FhirServletInitiator(fhirAuditServer))
-                .addMapping("/*"));
+        var manager = defaultContainer().addDeployment(servletBuilder);
+        manager.deploy();
 
-            var manager = defaultContainer().addDeployment(servletBuilder);
-            manager.deploy();
-
-            var servletHandler = manager.start();
-            var path = Handlers
-                .path(Handlers.redirect("/"))
-                .addPrefixPath("/", servletHandler);
-            server = Undertow.builder()
-                .setServerOption(UndertowOptions.ENABLE_HTTP2, true)
-                .addHttpsListener(
-                    httpsPort, "localhost", setupDefaultTlsParameter().getSSLContext(true))
-                .setHandler(path)
-                .build();
-            server.start();
-        }
+        var servletHandler = manager.start();
+        var path = Handlers
+            .path(Handlers.redirect("/"))
+            .addPrefixPath("/", servletHandler);
+        var undertow = Undertow.builder()
+            .setServerOption(UndertowOptions.ENABLE_HTTP2, true)
+            .addHttpsListener(0, "localhost", setupDefaultTlsParameter().getSSLContext(true))
+            .setHandler(path)
+            .build();
+        undertow.start();
+        server = undertow;
+        httpsPort = ((InetSocketAddress) undertow.getListenerInfo().get(0).getAddress()).getPort();
     }
 
     private void registerShutdownHook() {
