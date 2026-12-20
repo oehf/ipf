@@ -18,6 +18,7 @@ package org.openehealth.ipf.commons.ihe.fhir.support.translation;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.fhir.translation.DefaultUriMapper;
 import org.openehealth.ipf.commons.map.Mappings;
 
@@ -40,7 +41,7 @@ public class DefaultUriMapperTest {
     @Test
     public void testTranslateOidUrn() {
         var oid = "1.2.3.4.5.6.7.8.9";
-        assertThat(uriMapper.uriToOid("urn:oid:" + oid).orElse(null), is(oid));
+        assertThat(uriMapper.uriToOid(URN.OID_PREFIX + oid).orElse(null), is(oid));
     }
 
     @Test

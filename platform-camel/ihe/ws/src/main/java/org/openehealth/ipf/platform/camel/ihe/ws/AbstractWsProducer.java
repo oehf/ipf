@@ -31,6 +31,7 @@ import org.apache.cxf.ws.addressing.AddressingProperties;
 import org.apache.cxf.ws.addressing.AttributedURIType;
 import org.apache.cxf.ws.addressing.EndpointReferenceType;
 import org.apache.cxf.ws.addressing.JAXWSAConstants;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.ws.JaxWsClientFactory;
 import org.openehealth.ipf.commons.ihe.ws.WsTransactionConfiguration;
 import org.openehealth.ipf.commons.ihe.ws.correlation.AsynchronyCorrelator;
@@ -114,7 +115,7 @@ public abstract class AbstractWsProducer<
 
             // for asynchronous interaction: configure WSA headers and store correlation data
             if ((replyToUri != null) || Boolean.TRUE.equals(requestContext.get(AsynchronyCorrelator.FORCE_CORRELATION))) {
-                var messageId = "urn:uuid:" + UUID.randomUUID();
+                var messageId = URN.UUID_PREFIX + UUID.randomUUID();
                 configureWSAHeaders(messageId, replyToUri, requestContext);
 
                 var correlator = getEndpoint().getCorrelator();

@@ -15,6 +15,8 @@
  */
 package org.openehealth.ipf.commons.ihe.xds.core.validate;
 
+import org.openehealth.ipf.commons.core.URN;
+
 import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.HOME_COMMUNITY_ID_MUST_BE_SPECIFIED;
 import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage.INVALID_OID;
 import static org.openehealth.ipf.commons.ihe.xds.core.validate.ValidatorAssertions.metaDataAssert;
@@ -43,8 +45,8 @@ public class HomeCommunityIdValidator implements ValueValidator {
                     HOME_COMMUNITY_ID_MUST_BE_SPECIFIED);
         }
         if (homeCommunityId != null) {
-            metaDataAssert(homeCommunityId.regionMatches(true, 0, "urn:oid:", 0, 8), INVALID_OID, homeCommunityId);
-            new OIDValidator().validate(homeCommunityId.substring(8));
+            metaDataAssert(homeCommunityId.regionMatches(true, 0, URN.OID_PREFIX, 0, URN.OID_PREFIX.length()), INVALID_OID, homeCommunityId);
+            new OIDValidator().validate(homeCommunityId.substring(URN.OID_PREFIX.length()));
         }
     }
 }

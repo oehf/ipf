@@ -16,6 +16,7 @@
 package org.openehealth.ipf.commons.ihe.fhir.support.map;
 
 import org.junit.jupiter.api.Test;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.map.Entry;
 import org.openehealth.ipf.commons.map.Equivalence;
 import org.openehealth.ipf.commons.map.MappingException;
@@ -58,7 +59,7 @@ public class ConceptMapLoaderTest {
 
     private static Mappings.Builder builder() {
         return Mappings.builder().function("oidUri", key -> key != null && !key.isEmpty()
-                && Character.isDigit(key.charAt(0)) ? "urn:oid:" + key : key);
+                && Character.isDigit(key.charAt(0)) ? URN.OID_PREFIX + key : key);
     }
 
     @Test

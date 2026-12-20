@@ -16,6 +16,7 @@
 package org.openehealth.ipf.commons.ihe.xds.core.ebxml.ebxml30;
 
 import lombok.experimental.Delegate;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.xds.core.ebxml.EbXMLClassification;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.LocalizedString;
 import org.openehealth.ipf.commons.ihe.xds.core.stub.ebrs30.rim.ClassificationType;
@@ -116,6 +117,6 @@ public class EbXMLClassification30 implements EbXMLClassification {
 
     @Override
     public void assignUniqueId() {
-        classification.setId("urn:uuid:" + UUID.randomUUID());
+        classification.setId(URN.UUID_PREFIX + UUID.randomUUID());
     }
 }

@@ -44,6 +44,18 @@ public final class URN implements Comparable<URN>, Serializable {
     public static final String PIN = "pin";
     private static final String PREFIX = "urn";
     private static final String SEP = ":";
+    /**
+     * The prefix of a URN that holds a UUID.
+     *
+     * @since 6.2
+     */
+    public static final String UUID_PREFIX = PREFIX + SEP + UUID + SEP;
+    /**
+     * The prefix of a URN that holds an OID.
+     *
+     * @since 6.2
+     */
+    public static final String OID_PREFIX = PREFIX + SEP + OID + SEP;
     private static final Pattern REGEX = Pattern.compile("^(?i:urn):[A-Za-z0-9][A-Za-z0-9-]{0,31}:[A-Za-z0-9()+,\\-.:=@;$_!*'%/?#]+$");
 
     private final URI uri;

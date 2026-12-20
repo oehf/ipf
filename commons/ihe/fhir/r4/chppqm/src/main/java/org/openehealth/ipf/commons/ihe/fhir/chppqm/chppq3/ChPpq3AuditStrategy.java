@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.r4.model.Consent;
 import org.openehealth.ipf.commons.audit.AuditContext;
 import org.openehealth.ipf.commons.audit.codes.EventActionCode;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.fhir.Constants;
 import org.openehealth.ipf.commons.ihe.fhir.audit.FhirAuditStrategy;
 import org.openehealth.ipf.commons.ihe.fhir.chppqm.ChPpqmAuditDataset;
@@ -67,7 +68,7 @@ public abstract class ChPpq3AuditStrategy extends FhirAuditStrategy<ChPpqmAuditD
         var consent = (Consent) resource;
         auditDataset.getPolicyAndPolicySetIds().add(ChPpqmUtils.extractConsentId(consent, ChPpqmUtils.ConsentIdTypes.POLICY_SET_ID));
         var pid = consent.getPatient().getIdentifier();
-        auditDataset.getPatientIds().add(String.format("%s^^^&%s&ISO", pid.getValue(), pid.getSystem().substring(8)));
+        auditDataset.getPatientIds().add(String.format("%s^^^&%s&ISO", pid.getValue(), pid.getSystem().substring(URN.OID_PREFIX.length())));
     }
 
     @Override

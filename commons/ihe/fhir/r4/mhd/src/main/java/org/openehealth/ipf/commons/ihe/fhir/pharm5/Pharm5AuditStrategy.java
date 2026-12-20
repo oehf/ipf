@@ -22,6 +22,7 @@ import org.openehealth.ipf.commons.audit.codes.ParticipantObjectTypeCode;
 import org.openehealth.ipf.commons.audit.codes.ParticipantObjectTypeCodeRole;
 import org.openehealth.ipf.commons.audit.model.AuditMessage;
 import org.openehealth.ipf.commons.audit.model.TypeValuePairType;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.core.atna.event.DefaultQueryInformationBuilder;
 import org.openehealth.ipf.commons.ihe.fhir.Constants;
 import org.openehealth.ipf.commons.ihe.fhir.audit.FhirAuditStrategy;
@@ -85,8 +86,8 @@ public class Pharm5AuditStrategy extends FhirAuditStrategy<FhirQueryAuditDataset
         final var dataset = super.enrichAuditDatasetFromRequest(auditDataset, request, parameters);
 
         final BiConsumer<String, String> addPatientId = (value, system) -> {
-            system = (system.regionMatches(true, 0, "urn:oid:", 0, 8)) ?
-                    system.substring(8) :
+            system = (system.regionMatches(true, 0, URN.OID_PREFIX, 0, URN.OID_PREFIX.length())) ?
+                    system.substring(URN.OID_PREFIX.length()) :
                     system;
             dataset.getPatientIds().add(String.format("%s^^^&%s&ISO", value, system));
         };

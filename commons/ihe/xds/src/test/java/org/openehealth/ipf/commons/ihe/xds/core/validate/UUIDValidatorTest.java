@@ -46,7 +46,7 @@ public class UUIDValidatorTest {
     @Test
     public void testGetAsUUID() throws URISyntaxException {
         var random = UUID.randomUUID();
-        assertEquals(random, validator.getAsUUID("urn:uuid:" + random).orElse(null));
+        assertEquals(random, validator.getAsUUID(URN.UUID_PREFIX + random).orElse(null));
         assertEquals(random, validator.getAsUUID(new URI("urn", "uuid", random.toString())).orElse(null));
         assertEquals(random, validator.getAsUUID(new URN(random)).orElse(null));
         assertFalse(validator.getAsUUID("gablorg").isPresent());

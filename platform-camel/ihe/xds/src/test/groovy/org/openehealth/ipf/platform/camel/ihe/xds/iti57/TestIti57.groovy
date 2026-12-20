@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test
 import org.openehealth.ipf.commons.audit.codes.EventActionCode
 import org.openehealth.ipf.commons.audit.codes.EventOutcomeIndicator
 import org.openehealth.ipf.commons.audit.model.AuditMessage
+import org.openehealth.ipf.commons.core.URN
 import org.openehealth.ipf.commons.ihe.xds.core.SampleData
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType
@@ -91,9 +92,9 @@ class TestIti57 extends XdsStandardTestContainer {
     @Test
     void testIti57WithNonStandardElgaAssociation() {
         Association association = new Association(AssociationType.NON_VERSIONING_UPDATE,
-            "urn:uuid:" + UUID.randomUUID().toString(),
-            "urn:uuid:" + UUID.randomUUID().toString(),
-            "urn:uuid:" + UUID.randomUUID().toString())
+            URN.UUID_PREFIX + UUID.randomUUID().toString(),
+            URN.UUID_PREFIX + UUID.randomUUID().toString(),
+            URN.UUID_PREFIX + UUID.randomUUID().toString())
         association.setAvailabilityStatus(AvailabilityStatus.APPROVED)
         request.associations.add(association)
         assert SUCCESS == sendIt(SERVICE1, 'service 1').status

@@ -30,6 +30,7 @@ import org.openehealth.ipf.commons.audit.types.CodedValueType;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import org.openehealth.ipf.commons.core.URN;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
@@ -117,7 +118,7 @@ public abstract class BalpAuditEventHelper {
         var cx = CX.matcher(participantObjectId);
         if (cx.matches()) {
             return new Reference().setIdentifier(new Identifier()
-                .setSystem("urn:oid:" + cx.group(2))
+                .setSystem(URN.OID_PREFIX + cx.group(2))
                 .setValue(cx.group(1)));
         }
         if (CONDITIONAL_REFERENCE.matcher(participantObjectId).matches()) {

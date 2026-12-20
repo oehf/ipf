@@ -16,6 +16,7 @@
 package org.openehealth.ipf.commons.ihe.xds.core.ebxml.ebxml30;
 
 import lombok.experimental.Delegate;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.xds.core.ebxml.*;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.LocalizedString;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Version;
@@ -81,7 +82,7 @@ public abstract class EbXMLRegistryObject30<E extends RegistryObjectType> implem
             externalIdentifier.setValue(value);
             externalIdentifier.setIdentificationScheme(scheme);
             externalIdentifier.setRegistryObject(registryEntry.getId());
-            externalIdentifier.setId("urn:uuid:" + UUID.randomUUID());
+            externalIdentifier.setId(URN.UUID_PREFIX + UUID.randomUUID());
 
             var localized = new LocalizedString(name, null, null);
             externalIdentifier.setName(new EbXMLInternationalString30(localized));

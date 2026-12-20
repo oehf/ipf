@@ -22,6 +22,7 @@ import org.hl7.fhir.r4.model.OidType;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.ietf.jgss.Oid;
 import org.junit.jupiter.api.Test;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.fhir.Constants;
 import org.openehealth.ipf.commons.ihe.fhir.mhd.model.ComprehensiveDocumentReference;
 import org.openehealth.ipf.commons.ihe.fhir.mhd.model.ComprehensiveProvideDocumentBundle;
@@ -60,15 +61,15 @@ public class HomeCommunityIdTest {
         var documentReference = new ComprehensiveDocumentReference()
             .setHomeCommunityId(new Oid(HOME_COMMUNITY_OID));
         assertTrue(documentReference.hasHomeCommunityId());
-        assertEquals("urn:oid:" + HOME_COMMUNITY_OID, documentReference.getHomeCommunityId().getValue());
+        assertEquals(URN.OID_PREFIX + HOME_COMMUNITY_OID, documentReference.getHomeCommunityId().getValue());
 
         var encoded = FHIR_CONTEXT.newJsonParser().encodeResourceToString(documentReference);
         assertTrue(encoded.contains(MhdProfile.HOME_COMMUNITY_ID_PROFILE), encoded);
-        assertTrue(encoded.contains("\"valueOid\":\"urn:oid:" + HOME_COMMUNITY_OID + "\""), encoded);
+        assertTrue(encoded.contains("\"valueOid\":\"" + URN.OID_PREFIX + HOME_COMMUNITY_OID + "\""), encoded);
 
         var parsed = FHIR_CONTEXT.newJsonParser()
             .parseResource(ComprehensiveDocumentReference.class, encoded);
-        assertEquals("urn:oid:" + HOME_COMMUNITY_OID, parsed.getHomeCommunityId().getValue());
+        assertEquals(URN.OID_PREFIX + HOME_COMMUNITY_OID, parsed.getHomeCommunityId().getValue());
     }
 
     @Test
@@ -82,18 +83,18 @@ public class HomeCommunityIdTest {
 
         var parsed = FHIR_CONTEXT.newJsonParser()
             .parseResource(ComprehensiveSubmissionSetList.class, encoded);
-        assertEquals("urn:oid:" + HOME_COMMUNITY_OID, parsed.getHomeCommunityId().getValue());
+        assertEquals(URN.OID_PREFIX + HOME_COMMUNITY_OID, parsed.getHomeCommunityId().getValue());
     }
 
     @Test
     public void testCopyPreservesHomeCommunityId() {
         var documentReference = new ComprehensiveDocumentReference()
-            .setHomeCommunityId(new OidType("urn:oid:" + HOME_COMMUNITY_OID));
-        assertEquals("urn:oid:" + HOME_COMMUNITY_OID, documentReference.copy().getHomeCommunityId().getValue());
+            .setHomeCommunityId(new OidType(URN.OID_PREFIX + HOME_COMMUNITY_OID));
+        assertEquals(URN.OID_PREFIX + HOME_COMMUNITY_OID, documentReference.copy().getHomeCommunityId().getValue());
 
         var list = new ComprehensiveSubmissionSetList()
-            .setHomeCommunityId(new OidType("urn:oid:" + HOME_COMMUNITY_OID));
-        assertEquals("urn:oid:" + HOME_COMMUNITY_OID,
+            .setHomeCommunityId(new OidType(URN.OID_PREFIX + HOME_COMMUNITY_OID));
+        assertEquals(URN.OID_PREFIX + HOME_COMMUNITY_OID,
             ((ComprehensiveSubmissionSetList) list.copy()).getHomeCommunityId().getValue());
     }
 

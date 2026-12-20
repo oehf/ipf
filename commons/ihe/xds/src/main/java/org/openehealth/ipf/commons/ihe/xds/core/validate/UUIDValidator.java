@@ -63,7 +63,7 @@ public class UUIDValidator implements ValueValidator {
      */
     public Optional<UUID> getAsUUID(String urn) {
         try {
-            return Optional.of(UUID.fromString(urn.substring("urn:uuid:".length())));
+            return Optional.of(UUID.fromString(urn.substring(URN.UUID_PREFIX.length())));
         } catch (RuntimeException e) {
             return Optional.empty();
         }

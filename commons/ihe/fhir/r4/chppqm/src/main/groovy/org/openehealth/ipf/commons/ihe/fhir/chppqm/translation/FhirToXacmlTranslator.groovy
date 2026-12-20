@@ -25,6 +25,7 @@ import org.herasaf.xacml.core.policy.impl.PolicySetType
 import org.hl7.fhir.r4.model.Bundle
 import org.hl7.fhir.r4.model.Consent
 import org.hl7.fhir.r4.model.Patient
+import org.openehealth.ipf.commons.core.URN
 import org.openehealth.ipf.commons.ihe.fhir.chppqm.ChPpqmUtils
 import org.openehealth.ipf.commons.ihe.xacml20.chppq.ChPpqMessageCreator
 import org.openehealth.ipf.commons.ihe.xacml20.chppq.ChPpqPolicySetCreator
@@ -146,7 +147,7 @@ class FhirToXacmlTranslator {
             def fragments = StringUtils.split(patientId, '|' as char)
             return ppqMessageCreator.createPolicyQuery(new II(
                     extension: fragments[0],
-                    root: fragments[1].substring(8),
+                    root: fragments[1].substring(URN.OID_PREFIX.length()),
             ))
         }
         throw new Exception('Either policy set ID or patient ID shall be specified')
