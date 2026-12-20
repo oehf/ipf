@@ -24,32 +24,50 @@ import jakarta.xml.bind.annotation.XmlEnumValue;
 import jakarta.xml.bind.annotation.XmlType;
 
 /**
- * Lists all possible types of associations between two documents.
+ * Lists all types of associations between XDS metadata objects.
+ * <p>
+ * Depending on the type, an association connects SubmissionSets, Folders, DocumentEntries, or
+ * other associations. ITI TF-3: 4.2.2 defines the HasMember association and the document
+ * relationships, and the Update Document Set [ITI-57] transaction defines the trigger associations
+ * UpdateAvailabilityStatus and SubmitAssociation. {@link Associations} creates associations of
+ * these types with the source and target objects and slots that the specification allows.
  *
  * @author Jens Riemschneider
  */
 @XmlType(name = "AssociationType")
 @XmlEnum()
 public enum AssociationType {
-    /** An entry that is appended to another one. */
+    /** The source DocumentEntry is an addendum to the target DocumentEntry. */
     @XmlEnumValue("APND") APPEND("urn:ihe:iti:2007:AssociationType:APND"),
-    /** An entry that replaced another one. */
+    /** The source DocumentEntry replaces the target DocumentEntry. */
     @XmlEnumValue("RPLC") REPLACE("urn:ihe:iti:2007:AssociationType:RPLC"),
-    /** An entry that transforms another one. */
+    /** The source DocumentEntry is a transformation of the target DocumentEntry. */
     @XmlEnumValue("XFRM") TRANSFORM("urn:ihe:iti:2007:AssociationType:XFRM"),
-    /** An entry that transforms and replaces another one. */
+    /** The source DocumentEntry is a transformation that replaces the target DocumentEntry. */
     @XmlEnumValue("XFRM_RPLC") TRANSFORM_AND_REPLACE("urn:ihe:iti:2007:AssociationType:XFRM_RPLC"),
-    /** An entry that is a member of another one. */
+    /**
+     * The target is a member of the source. The source is a SubmissionSet or a Folder. The target is
+     * a DocumentEntry, a Folder, or a Folder to DocumentEntry HasMember association.
+     */
     @XmlEnumValue("HasMember") HAS_MEMBER("urn:oasis:names:tc:ebxml-regrep:AssociationType:HasMember"),
-    /** An entry that represents a signature of another one. */
+    /** The source DocumentEntry is a digital signature of the target DocumentEntry. */
     @XmlEnumValue("signs") SIGNS("urn:ihe:iti:2007:AssociationType:signs"),
-    /** An entry that represents a link to the On-Demand DocumentEntry. */
+    /** The source Stable DocumentEntry is a snapshot of the target On-Demand DocumentEntry. */
     @XmlEnumValue("IsSnapshotOf") IS_SNAPSHOT_OF("urn:ihe:iti:2010:AssociationType:IsSnapshotOf"),
-    /** An entry that represents an association for update availability status trigger. */
+    /**
+     * ITI-57 trigger association from the SubmissionSet that changes the availabilityStatus of the
+     * target DocumentEntry, Folder, or association.
+     */
     @XmlEnumValue("UpdateAvailabilityStatus") UPDATE_AVAILABILITY_STATUS("urn:ihe:iti:2010:AssociationType:UpdateAvailabilityStatus"),
-    /** An entry that represents an association for submit association trigger. */
+    /**
+     * ITI-57 trigger association from the SubmissionSet to a new association between objects that
+     * are already present in the receiving actor.
+     */
     @XmlEnumValue("SubmitAssociation") SUBMIT_ASSOCIATION("urn:ihe:iti:2010:AssociationType:SubmitAssociation"),
-    /** An entry that represents an association which is used as a flag to avoid the versioning of an updated document. */
+    /**
+     * Non-standard ELGA association that marks an update of a DocumentEntry as not creating a
+     * new version.
+     */
     @XmlEnumValue("NonVersioningUpdate") NON_VERSIONING_UPDATE("urn:elga-bes:AssociationType:NonVersioningUpdate");
 
     @Getter

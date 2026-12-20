@@ -23,6 +23,12 @@
         <author email="christian.ohr@gmail.com">Christian Ohr</author>
     </properties>
     <body>
+        <release version="6.2.0" description="IPF 6.2.0" date="">
+            <action issue="535" dev="ohr" type="add">
+                Added the Associations factory and new request builder methods (including an ITI-57 update builder)
+                that create spec-conformant XDS associations from metadata objects instead of raw UUIDs.
+            </action>
+        </release>
         <release version="6.1.0" description="IPF 6.1.0" date="">
             <action issue="533" dev="ohr" type="fix">
                 Fixed regular expressions prone to excessive backtracking (syslog structured data parsing in the audit

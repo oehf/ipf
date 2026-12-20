@@ -60,24 +60,12 @@ public class LimitedMetadataTest {
         submissionSet.setSubmissionTime(new Timestamp(ZonedDateTime.now(), Timestamp.Precision.SECOND));
         submissionSet.setUniqueId("1.2.3.4.5.777");
 
-        var association1 = new Association();
-        association1.setLabel(AssociationLabel.ORIGINAL);
-        association1.setAssociationType(AssociationType.HAS_MEMBER);
-        association1.setSourceUuid(submissionSet.getEntryUuid());
-        association1.setTargetUuid(documentEntry1.getEntryUuid());
-
-        var association2 = new Association();
-        association2.setLabel(AssociationLabel.ORIGINAL);
-        association2.setAssociationType(AssociationType.HAS_MEMBER);
-        association2.setSourceUuid(submissionSet.getEntryUuid());
-        association2.setTargetUuid(documentEntry2.getEntryUuid());
-
         var request = new RegisterDocumentSet();
         request.getDocumentEntries().add(documentEntry1);
         request.getDocumentEntries().add(documentEntry2);
         request.setSubmissionSet(submissionSet);
-        request.getAssociations().add(association1);
-        request.getAssociations().add(association2);
+        request.getAssociations().add(Associations.member(submissionSet, documentEntry1, AssociationLabel.ORIGINAL));
+        request.getAssociations().add(Associations.member(submissionSet, documentEntry2, AssociationLabel.ORIGINAL));
 
         return request;
     }

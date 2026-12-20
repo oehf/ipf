@@ -22,6 +22,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -30,6 +31,18 @@ import java.util.function.Function;
 public class RegisterDocumentSetBuilder extends AbstractSubmissionRequestBuilder<RegisterDocumentSetBuilder, RegisterDocumentSet, DocumentEntry> {
     public RegisterDocumentSetBuilder(boolean autoGenerate, SubmissionSet submissionSet) {
         super(autoGenerate, submissionSet, Function.identity());
+    }
+
+    /**
+     * Creates a builder that creates a new, pre-populated SubmissionSet in each call of
+     * {@link #build()} and lets the customizer complete it.
+     *
+     * @param submissionSetCustomizer completes the SubmissionSet, for example with the sourceId,
+     *          the contentTypeCode, and the authors.
+     * @since 6.2
+     */
+    public RegisterDocumentSetBuilder(Consumer<SubmissionSet> submissionSetCustomizer) {
+        super(submissionSetCustomizer, Function.identity());
     }
 
     @Override

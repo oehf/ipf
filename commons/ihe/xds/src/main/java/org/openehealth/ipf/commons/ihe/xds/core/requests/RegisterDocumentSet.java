@@ -24,6 +24,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.builder.RegisterDocumentSetBuilder;
+import org.openehealth.ipf.commons.ihe.xds.core.requests.builder.UpdateDocumentSetBuilder;
 
 import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
@@ -35,6 +36,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The data required for the register document set request.
@@ -67,16 +69,75 @@ public class RegisterDocumentSet implements Serializable {
     }
 
     /**
-     * Provide a builder with additional support for generating attributes if not already present.
-     * - SubmissionSet.submissionTime
-     * - UniqueId's
-     * - EntryUuid's
-     * - HasMember associations
-     * 
-     * @return Builder that constructs a RegisterDocumentSet and generate certain attributes.
+     * Provides a builder that generates missing attributes. It assigns the submission time of the
+     * SubmissionSet, the uniqueIds and entryUUIDs of all submitted objects, and the HasMember
+     * associations from the SubmissionSet to the submitted objects.
+     * <p>
+     * <b>Note:</b> {@code build()} writes the generated values into the SubmissionSet that is passed
+     * in. Therefore, the same SubmissionSet must not be used for more than one request, because the
+     * requests would then share the uniqueId of the SubmissionSet. Use
+     * {@link #supportiveBuilderWith(Consumer)} to get a new SubmissionSet for each request.
+     *
+     * @param submissionSet the SubmissionSet of the submission.
+     * @return a builder for a RegisterDocumentSet.
      */
     public static RegisterDocumentSetBuilder supportiveBuilderWith(SubmissionSet submissionSet) {
         return new RegisterDocumentSetBuilder(true, submissionSet);
+    }
+
+    /**
+     * Provides a builder that creates a new SubmissionSet in each call of <code>build()</code>,
+     * instead of modifying a SubmissionSet passed in by the caller.
+     * <p>
+     * The builder pre-populates the SubmissionSet with an entryUUID, a uniqueId, the current
+     * submission time, and the patientId that all submitted DocumentEntries and Folders share.
+     * The customizer then completes it, typically with the sourceId, the contentTypeCode, and
+     * the authors, which only the submitting system knows. Apart from that, the builder behaves
+     * like the one returned by {@link #supportiveBuilderWith(SubmissionSet)}.
+     *
+     * @param submissionSetCustomizer completes the pre-populated SubmissionSet.
+     * @return a builder for a RegisterDocumentSet.
+     * @since 6.2
+     */
+    public static RegisterDocumentSetBuilder supportiveBuilderWith(Consumer<SubmissionSet> submissionSetCustomizer) {
+        return new RegisterDocumentSetBuilder(submissionSetCustomizer);
+    }
+
+    /**
+     * Provides a builder for the Update Document Set [ITI-57] transaction that generates the
+     * same attributes as {@link #supportiveBuilderWith(SubmissionSet)}. New versions of
+     * DocumentEntries and Folders inherit a missing logicalUUID and uniqueId from their existing
+     * version.
+     * <p>
+     * <b>Note:</b> {@code build()} writes the generated values into the SubmissionSet that is passed
+     * in. Therefore, the same SubmissionSet must not be used for more than one request, because the
+     * requests would then share the uniqueId of the SubmissionSet. Use
+     * {@link #updateBuilderWith(Consumer)} to get a new SubmissionSet for each request.
+     *
+     * @param submissionSet the SubmissionSet of the update.
+     * @return a builder for an ITI-57 request.
+     * @since 6.2
+     */
+    public static UpdateDocumentSetBuilder updateBuilderWith(SubmissionSet submissionSet) {
+        return new UpdateDocumentSetBuilder(true, submissionSet);
+    }
+
+    /**
+     * Provides a builder that creates a new SubmissionSet in each call of <code>build()</code>,
+     * instead of modifying a SubmissionSet passed in by the caller.
+     * <p>
+     * The builder pre-populates the SubmissionSet with an entryUUID, a uniqueId, the current
+     * submission time, and the patientId that all submitted DocumentEntries and Folders share.
+     * The customizer then completes it, typically with the sourceId, the contentTypeCode, and
+     * the authors, which only the submitting system knows. Apart from that, the builder behaves
+     * like the one returned by {@link #updateBuilderWith(SubmissionSet)}.
+     *
+     * @param submissionSetCustomizer completes the pre-populated SubmissionSet.
+     * @return a builder for a RegisterDocumentSet for the Update Document Set [ITI-57] transaction.
+     * @since 6.2
+     */
+    public static UpdateDocumentSetBuilder updateBuilderWith(Consumer<SubmissionSet> submissionSetCustomizer) {
+        return new UpdateDocumentSetBuilder(submissionSetCustomizer);
     }
 
 }
