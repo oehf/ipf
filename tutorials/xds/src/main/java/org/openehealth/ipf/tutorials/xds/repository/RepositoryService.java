@@ -38,7 +38,6 @@ import org.openehealth.ipf.tutorials.xds.repository.store.DocumentStore;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import static org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet.supportiveBuilderWith;
 
@@ -89,6 +88,11 @@ public class RepositoryService {
      * is invisible, while metadata pointing to a missing document would break retrieval. A document whose
      * unique ID is stored already is not stored again; the registry decides whether the submission is the
      * same document submitted again, or a conflicting one.
+     * <p>
+     * Two submissions of the same document at the same time are not coordinated. Only the first one
+     * stores the document, so if the registry rejects the first one and accepts the second, the document
+     * is removed although the second submission registered it. This tutorial accepts that for simplicity,
+     * like the registry does for concurrent registrations.
      *
      * @throws XDSMetaDataException with {@link ValidationMessage#INCORRECT_HASH} or
      *                              {@link ValidationMessage#INCORRECT_SIZE} if a document entry states a
@@ -100,12 +104,13 @@ public class RepositoryService {
         documents.forEach(RepositoryService::makeContentReReadable);
         documents.forEach(RepositoryService::checkHashAndSize);
 
+        // Each document is recorded as soon as it is stored, so that a failure takes out the ones before it
         var stored = new ArrayList<String>();
         try {
-            stored = documents.stream()
-                .filter(document -> documentStore.store(document))
+            documents.stream()
+                .filter(documentStore::store)
                 .map(document -> document.getDocumentEntry().getUniqueId())
-                .collect(Collectors.toCollection(ArrayList::new));
+                .forEach(stored::add);
         } catch (RuntimeException e) {
             remove(stored);
             throw e;

@@ -16,13 +16,12 @@
 package org.openehealth.ipf.tutorials.xds.registry.search;
 
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.ObjectReference;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.tutorials.xds.registry.model.QueryContext;
 
 import java.util.Collection;
 import java.util.function.Consumer;
 import java.util.function.Function;
-
-import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.entryUuidOf;
 
 /**
  * These projections turn the results of a stored query into the form the request asks for.
@@ -42,10 +41,10 @@ public final class ResultProjection {
      *
      * @param results the documents, folders, submission sets or associations of the response
      */
-    public static Consumer<QueryContext> toObjectRefs(Function<? super QueryContext, ? extends Collection<?>> results) {
+    public static Consumer<QueryContext> toObjectRefs(Function<? super QueryContext, ? extends Collection<? extends RegistryObject>> results) {
         return context -> {
             var entries = results.apply(context);
-            entries.forEach(entry -> context.getResp().getReferences().add(new ObjectReference(entryUuidOf(entry))));
+            entries.forEach(entry -> context.getResp().getReferences().add(new ObjectReference(entry.getEntryUuid())));
             entries.clear();
         };
     }

@@ -67,6 +67,7 @@ import java.util.List;
  *
  * @author Christian Ohr
  * @see AuthorizationDecisionPoint
+ * @since 6.2
  */
 @Getter
 @Setter

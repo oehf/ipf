@@ -21,6 +21,13 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
+/**
+ * This data source holds the content of a stored document in memory, so that it can be read any number of
+ * times.
+ *
+ * @author Christian Ohr
+ * @since 6.2
+ */
 public class ByteArrayDataSource implements DataSource {
 
     private final byte[] data;

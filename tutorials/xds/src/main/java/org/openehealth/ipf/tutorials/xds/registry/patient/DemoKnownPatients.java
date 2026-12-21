@@ -17,6 +17,7 @@ package org.openehealth.ipf.tutorials.xds.registry.patient;
 
 import lombok.Getter;
 import lombok.Setter;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Hl7v2Based;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
 
 import java.util.Set;
@@ -29,20 +30,20 @@ import java.util.Set;
  * accepts any patient a client makes up, while the {@link #setUnknownPatientIds unknown patient IDs}
  * still let the {@code XDSUnknownPatientId} error be demonstrated and tested.
  * <p>
- * Only the ID part of a patient ID is compared, not its assigning authority, which is enough for a
- * demonstration.
+ * The unknown patient IDs are given in HL7 CX format, such as {@code 1111111^^^&1.3&ISO}, so that a patient
+ * is unknown only in the domain of its assigning authority.
  *
  * @author Christian Ohr
  * @since 6.2
  */
 public class DemoKnownPatients implements KnownPatients {
 
-    /** The IDs of the patients this registry claims not to know. */
+    /** The IDs of the patients this registry claims not to know, in HL7 CX format. */
     @Getter @Setter
-    private Set<String> unknownPatientIds = Set.of("1111111");
+    private Set<String> unknownPatientIds = Set.of("1111111^^^&1.3&ISO");
 
     @Override
     public boolean isKnown(Identifiable patientId) {
-        return patientId != null && !unknownPatientIds.contains(patientId.getId());
+        return patientId != null && !unknownPatientIds.contains(Hl7v2Based.render(patientId));
     }
 }

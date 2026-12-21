@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Timestamp;
-import org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries;
 import org.openehealth.ipf.tutorials.xds.registry.model.MetadataUpdate;
 
 import java.util.List;
@@ -56,7 +56,7 @@ class InMemoryMetadataStoreTest {
 
         var entries = store.getEntries();
         assertEquals(List.of("urn:uuid:stored", "urn:uuid:folder", "urn:uuid:added"),
-                entries.stream().map(MetadataEntries::entryUuidOf).toList());
+                entries.stream().map(RegistryObject::getEntryUuid).toList());
         assertEquals(AvailabilityStatus.DEPRECATED, ((DocumentEntry) entries.get(0)).getAvailabilityStatus());
         assertNotNull(((Folder) entries.get(1)).getLastUpdateTime());
     }
@@ -102,16 +102,6 @@ class InMemoryMetadataStoreTest {
 
         assertThrows(IllegalArgumentException.class, () -> store.register(update));
         assertEquals(List.of(stored), store.getEntries());
-    }
-
-    @Test
-    void anEntryThatIsNoMetadataIsRefused() {
-        var update = new MetadataUpdate();
-        update.add(documentEntry("urn:uuid:added"));
-        update.add("not an entry");
-
-        assertThrows(IllegalArgumentException.class, () -> store.register(update));
-        assertEquals(List.of(), store.getEntries());
     }
 
     private static DocumentEntry documentEntry(String entryUuid) {

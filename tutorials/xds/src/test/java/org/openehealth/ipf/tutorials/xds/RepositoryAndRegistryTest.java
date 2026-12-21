@@ -21,8 +21,10 @@ import org.openehealth.ipf.commons.ihe.xds.core.SampleData;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationLabel;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Associations;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Document;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentRelationship;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
@@ -181,10 +183,10 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         var original = findDocuments(patientId, APPROVED).get(0);
 
         // An addendum to the original
-        var addendum = submitRelated(patientId, AssociationType.APPEND, original.getEntryUuid());
+        var addendum = submitRelated(patientId, DocumentRelationship.APPEND, original.getEntryUuid());
 
         // The replacement
-        var replacement = submitRelated(patientId, AssociationType.REPLACE, original.getEntryUuid());
+        var replacement = submitRelated(patientId, DocumentRelationship.REPLACE, original.getEntryUuid());
 
         assertEquals(Set.of(replacement.getUniqueId()), uniqueIds(findDocuments(patientId, APPROVED)));
         assertEquals(Set.of(original.getUniqueId(), addendum.getUniqueId()),
@@ -216,18 +218,31 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         register.getDocumentEntries().get(0).setUniqueId("1.2.49." + System.nanoTime());
         assertEquals(Status.SUCCESS, send(iti42, register, Response.class).getStatus());
         var original = findDocuments(patientId, APPROVED).get(0);
-        submitRelated(patientId, AssociationType.REPLACE, original.getEntryUuid());
+        var replace = relatedSubmission(patientId, DocumentRelationship.REPLACE, original.getEntryUuid());
+        assertEquals(Status.SUCCESS, send(iti42, replace, Response.class).getStatus());
         var replacement = findDocuments(patientId, APPROVED).get(0);
 
-        // the submission set, its document and folder, and the three associations tying them together
+        // the submission set, its document and folder, and the four associations tying them together. One of
+        // them records the submission set in which the document was added to the folder.
         var setAndContentsQuery = new GetSubmissionSetAndContentsQuery();
         setAndContentsQuery.setUniqueId(setUniqueId);
         var setAndContents = query(setAndContentsQuery);
         assertEquals(List.of(setUniqueId), setAndContents.getSubmissionSets().stream().map(SubmissionSet::getUniqueId).toList());
         assertEquals(List.of(original.getUniqueId()), setAndContents.getDocumentEntries().stream().map(DocumentEntry::getUniqueId).toList());
         assertEquals(List.of(folderUniqueId), folderUniqueIds(setAndContents.getFolders()));
-        assertEquals(3, setAndContents.getAssociations().size(), setAndContents.toString());
+        assertEquals(4, setAndContents.getAssociations().size(), setAndContents.toString());
         var folderUuid = setAndContents.getFolders().get(0).getEntryUuid();
+
+        // the set of the replacement, which does not contain the folder, but anchors the folder membership
+        // of the replacement that the registry added
+        var replacementSetQuery = new GetSubmissionSetAndContentsQuery();
+        replacementSetQuery.setUniqueId(replace.getSubmissionSet().getUniqueId());
+        var replacementSet = query(replacementSetQuery);
+        assertTrue(replacementSet.getFolders().isEmpty(), replacementSet.toString());
+        assertEquals(3, replacementSet.getAssociations().size(), replacementSet.toString());
+        assertTrue(replacementSet.getAssociations().stream()
+                .anyMatch(association -> association.getSourceUuid().equals(folderUuid)
+                        && association.getTargetUuid().equals(replacement.getEntryUuid())), replacementSet.toString());
 
         var foldersForDocQuery = new GetFoldersForDocumentQuery();
         foldersForDocQuery.setUniqueId(original.getUniqueId());
@@ -336,10 +351,8 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         added.getDocumentEntry().setEntryUuid("document02");
         prepare(added, patient, "1.2.56." + System.nanoTime());
         second.getDocuments().add(added);
-        second.getAssociations().add(new Association(AssociationType.HAS_MEMBER, "docAss02",
-                second.getSubmissionSet().getEntryUuid(), "document02"));
-        second.getAssociations().get(second.getAssociations().size() - 1)
-                .setLabel(AssociationLabel.ORIGINAL);
+        second.getAssociations().add(Associations.member(second.getSubmissionSet(), added.getDocumentEntry(),
+                AssociationLabel.ORIGINAL));
 
         assertRejected(ValidationMessage.DIFFERENT_HASH_CODE_IN_RESUBMISSION, send(iti41, second, Response.class));
 
@@ -451,10 +464,19 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
     @Test
     void appendingToADeprecatedDocumentIsRejected() {
         var original = registerOriginal();
-        submitRelated(original.getPatientId(), AssociationType.REPLACE, original.getEntryUuid());
+        submitRelated(original.getPatientId(), DocumentRelationship.REPLACE, original.getEntryUuid());
 
-        var append = relatedSubmission(original.getPatientId(), AssociationType.APPEND, original.getEntryUuid());
-        assertRejected(ValidationMessage.DEPRECATED_OBJ_CANNOT_BE_TRANSFORMED, send(iti42, append, Response.class));
+        var append = relatedSubmission(original.getPatientId(), DocumentRelationship.APPEND, original.getEntryUuid());
+        assertRejected(ErrorCode.REGISTRY_DEPRECATED_DOCUMENT_ERROR, send(iti42, append, Response.class));
+    }
+
+    @Test
+    void replacingADeprecatedDocumentAgainIsRejected() {
+        var original = registerOriginal();
+        submitRelated(original.getPatientId(), DocumentRelationship.REPLACE, original.getEntryUuid());
+
+        var replace = relatedSubmission(original.getPatientId(), DocumentRelationship.REPLACE, original.getEntryUuid());
+        assertRejected(ErrorCode.REGISTRY_DEPRECATED_DOCUMENT_ERROR, send(iti42, replace, Response.class));
     }
 
     @Test
@@ -462,8 +484,8 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         var original = registerOriginal();
         var otherPatient = new Identifiable(UUID.randomUUID().toString(), original.getPatientId().getAssigningAuthority());
 
-        var replace = relatedSubmission(otherPatient, AssociationType.REPLACE, original.getEntryUuid());
-        assertRejected(ValidationMessage.FOLDER_PATIENT_ID_WRONG, send(iti42, replace, Response.class));
+        var replace = relatedSubmission(otherPatient, DocumentRelationship.REPLACE, original.getEntryUuid());
+        assertRejected(ValidationMessage.DOC_ENTRY_PATIENT_ID_WRONG, send(iti42, replace, Response.class));
     }
 
     // --- helpers ------------------------------------------------------------------------------------
@@ -473,28 +495,23 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
      *
      * @return the registered document entry
      */
-    private DocumentEntry submitRelated(Identifiable patientId, AssociationType type, String targetUuid) {
-        var register = relatedSubmission(patientId, type, targetUuid);
+    private DocumentEntry submitRelated(Identifiable patientId, DocumentRelationship relationship, String targetUuid) {
+        var register = relatedSubmission(patientId, relationship, targetUuid);
         var response = send(iti42, register, Response.class);
         assertEquals(Status.SUCCESS, response.getStatus(), response.toString());
         return register.getDocumentEntries().get(0);
     }
 
-    private static RegisterDocumentSet relatedSubmission(Identifiable patientId, AssociationType type, String targetUuid) {
+    private static RegisterDocumentSet relatedSubmission(Identifiable patientId, DocumentRelationship relationship,
+                                                         String targetUuid) {
         var submissionSet = SampleData.createSubmissionSet(patientId);
         submissionSet.setUniqueId("1.2.45." + System.nanoTime());
         var docEntry = SampleData.createDocumentEntry(patientId);
         docEntry.setUniqueId("1.2.46." + System.nanoTime());
-
-        var member = new Association(AssociationType.HAS_MEMBER, "ssAss", submissionSet.getEntryUuid(), docEntry.getEntryUuid());
-        member.setLabel(AssociationLabel.ORIGINAL);
-        var related = new Association(type, "relAss", docEntry.getEntryUuid(), targetUuid);
-
-        var register = new RegisterDocumentSet();
-        register.setSubmissionSet(submissionSet);
-        register.getDocumentEntries().add(docEntry);
-        register.getAssociations().addAll(List.of(member, related));
-        return register;
+        return RegisterDocumentSet.supportiveBuilderWith(submissionSet)
+                .withDocument(docEntry)
+                .withRelationship(relationship, docEntry, targetUuid)
+                .build();
     }
 
     /** Registers a single document for a new patient and returns it as stored. */
@@ -530,6 +547,11 @@ class RepositoryAndRegistryTest extends XdsServerTestBase {
         var retrieve = new RetrieveDocumentSet();
         retrieve.getDocuments().add(reference);
         return send(iti43, retrieve, RetrievedDocumentSet.class);
+    }
+
+    private static void assertRejected(ErrorCode expected, Response response) {
+        assertEquals(Status.FAILURE, response.getStatus(), response.toString());
+        assertEquals(expected, response.getErrors().get(0).getErrorCode(), response.toString());
     }
 
     private static void assertRejected(ValidationMessage expected, Response response) {

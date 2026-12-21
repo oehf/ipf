@@ -17,6 +17,7 @@ package org.openehealth.ipf.tutorials.xds.registry.search;
 
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.FindDocumentsExcludeQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.FindDocumentsQuery;
@@ -54,7 +55,7 @@ final class QueryMatcher {
      * @return whether the entry matches the query
      * @throws IllegalArgumentException if the query does not search for this kind of entry
      */
-    static boolean matches(Object entry, Query query) {
+    static boolean matches(RegistryObject entry, Query query) {
         // FindDocumentsExclude extends FindDocuments, so it must be tested first
         if (entry instanceof DocumentEntry documentEntry && query instanceof FindDocumentsExcludeQuery exclude) {
             return matchesFindDocumentsExclude(documentEntry, exclude);

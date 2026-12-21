@@ -16,14 +16,17 @@
 package org.openehealth.ipf.tutorials.xds.registry.store;
 
 import lombok.extern.slf4j.Slf4j;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Timestamp;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
-import org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries;
 import org.openehealth.ipf.tutorials.xds.registry.model.MetadataUpdate;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -45,12 +48,13 @@ import java.util.stream.Collectors;
  * it holds, so that nothing outside can change a stored entry.
  *
  * @author Jens Riemschneider
+ * @since 6.2
  */
 @Slf4j
 public class InMemoryMetadataStore implements MetadataStore {
 
-    private final List<Object> entries = new ArrayList<>();
-    private final Map<Index, Map<Object, List<Object>>> indexes = new EnumMap<>(Index.class);
+    private final List<RegistryObject> entries = new ArrayList<>();
+    private final Map<Index, Map<Object, List<RegistryObject>>> indexes = new EnumMap<>(Index.class);
 
     /**
      * Guards the metadata: a {@link #register register} holds it for writing, so that a search, holding
@@ -67,13 +71,7 @@ public class InMemoryMetadataStore implements MetadataStore {
         lock.writeLock().lock();
         try {
             // Check everything before changing anything, so that a bad update leaves the store as it was
-            update.getEntries().stream()
-                    .filter(entry -> !(entry instanceof XDSMetaClass || entry instanceof Association))
-                    .findFirst()
-                    .ifPresent(entry -> {
-                        throw new IllegalArgumentException("Not a metadata entry: " + entry);
-                    });
-            var statusChanges = new IdentityHashMap<Object, AvailabilityStatus>();
+            var statusChanges = new IdentityHashMap<RegistryObject, AvailabilityStatus>();
             update.getStatusChanges().forEach((entryUuid, status) -> statusChanges.put(existing(entryUuid), status));
             var lastUpdateTimes = new IdentityHashMap<Folder, Timestamp>();
             update.getLastUpdateTimes().forEach((folderUuid, time) -> {
@@ -83,8 +81,8 @@ public class InMemoryMetadataStore implements MetadataStore {
                 lastUpdateTimes.put(folder, time);
             });
 
-            update.getEntries().stream().map(MetadataEntries::copyOf).forEach(this::add);
-            statusChanges.forEach(MetadataEntries::setStatus);
+            update.getEntries().stream().map(InMemoryMetadataStore::copyOf).forEach(this::add);
+            statusChanges.forEach(RegistryObject::setAvailabilityStatus);
             lastUpdateTimes.forEach(Folder::setLastUpdateTime);
             log.info("Registered {} entries, changed the status of {} and touched {} folders",
                     update.getEntries().size(), statusChanges.size(), lastUpdateTimes.size());
@@ -94,17 +92,17 @@ public class InMemoryMetadataStore implements MetadataStore {
     }
 
     @Override
-    public List<Object> getEntries() {
+    public List<RegistryObject> getEntries() {
         lock.readLock().lock();
         try {
-            return entries.stream().map(MetadataEntries::copyOf).toList();
+            return entries.stream().map(InMemoryMetadataStore::copyOf).toList();
         } finally {
             lock.readLock().unlock();
         }
     }
 
     @Override
-    public List<Object> search(Map<Index, ? extends Collection<?>> keys, Predicate<Object> filter) {
+    public List<RegistryObject> search(Map<Index, ? extends Collection<?>> keys, Predicate<? super RegistryObject> filter) {
         lock.readLock().lock();
         try {
             // the entries found in every index looked up; without a lookup, every entry is a candidate
@@ -117,7 +115,7 @@ public class InMemoryMetadataStore implements MetadataStore {
             return entries.stream()
                     .filter(entry -> candidates.map(found -> found.contains(entry)).orElse(true))
                     .filter(filter)
-                    .map(MetadataEntries::copyOf)
+                    .map(InMemoryMetadataStore::copyOf)
                     .toList();
         } finally {
             lock.readLock().unlock();
@@ -125,7 +123,7 @@ public class InMemoryMetadataStore implements MetadataStore {
     }
 
     /** Adds a checked entry; the write lock must be held. */
-    private void add(Object entry) {
+    private void add(RegistryObject entry) {
         entries.add(entry);
         indexes.forEach((index, map) -> {
             var key = index.keyOf(entry);
@@ -137,7 +135,7 @@ public class InMemoryMetadataStore implements MetadataStore {
     }
 
     /** @return the stored entry with the given UUID; the lock must be held */
-    private Object existing(String entryUuid) {
+    private RegistryObject existing(String entryUuid) {
         var found = indexes.get(Index.ENTRY_UUID).getOrDefault(entryUuid, List.of());
         if (found.isEmpty()) {
             throw new IllegalArgumentException("No entry with UUID " + entryUuid);
@@ -146,14 +144,33 @@ public class InMemoryMetadataStore implements MetadataStore {
     }
 
     /** @return the entries found in the index under any of the keys; the lock must be held */
-    private Set<Object> indexed(Index index, Collection<?> keys) {
+    private Set<RegistryObject> indexed(Index index, Collection<?> keys) {
         return keys.stream()
                 .filter(Objects::nonNull)
                 .flatMap(key -> indexes.get(index).getOrDefault(key, List.of()).stream())
                 .collect(Collectors.toCollection(InMemoryMetadataStore::identitySet));
     }
 
-    private static Set<Object> identitySet() {
+    private static Set<RegistryObject> identitySet() {
         return Collections.newSetFromMap(new IdentityHashMap<>());
+    }
+
+    /**
+     * @return a deep copy of the entry that shares nothing with it, so that the store does not share its
+     *         entries with the requests they came from or the responses they go to
+     */
+    @SuppressWarnings("unchecked")
+    private static <T extends RegistryObject> T copyOf(T entry) {
+        try {
+            var bytes = new ByteArrayOutputStream();
+            try (var out = new ObjectOutputStream(bytes)) {
+                out.writeObject(entry);
+            }
+            try (var in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                return (T) in.readObject();
+            }
+        } catch (IOException | ClassNotFoundException e) {
+            throw new IllegalStateException("Cannot copy " + entry, e);
+        }
     }
 }

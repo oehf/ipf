@@ -19,11 +19,15 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.openehealth.ipf.commons.ihe.xds.core.XdsRuntimeException;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Associations;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Timestamp;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
@@ -41,22 +45,22 @@ import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore;
 import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore.Index;
 
 import java.time.ZonedDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType.APPEND;
-import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType.HAS_MEMBER;
+import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType.REPLACE;
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType.TRANSFORM;
+import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType.TRANSFORM_AND_REPLACE;
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus.APPROVED;
 import static org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus.DEPRECATED;
 import static org.openehealth.ipf.commons.ihe.xds.core.responses.Status.SUCCESS;
-import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.entryUuidOf;
-import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.setEntryUuid;
-import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.setStatus;
 import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_ASSOCIATION_SOURCE;
 import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_DOCUMENT_ENTRY;
 import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR_FOLDER;
@@ -77,6 +81,10 @@ import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR
 @Slf4j
 public class RegistryService {
 
+    /** The document relationships that build on their target, which therefore must not be deprecated. */
+    private static final Set<AssociationType> CHANGING_RELATIONSHIPS =
+            Set.of(APPEND, REPLACE, TRANSFORM, TRANSFORM_AND_REPLACE);
+
     /** The metadata of the registry. */
     @Getter @Setter
     private MetadataStore metadataStore;
@@ -94,6 +102,12 @@ public class RegistryService {
      * A submission repeated identically -- its submission set registered for the same patient, and each of
      * its folders and document entries registered identically -- is accepted and changes nothing, so that a
      * client may safely send a submission again whose response it did not receive.
+     * <p>
+     * The checks read the store one search at a time, and the store writes the update without checking it
+     * again. Two submissions registered at the same time may therefore both pass the checks, for example
+     * with the same unique ID. This tutorial accepts that for simplicity. A production registry runs the
+     * checks and the write in one transaction, or lets unique constraints of its database reject the
+     * second write.
      *
      * @return a success; a submission the registry cannot accept fails with an exception instead, which
      *         the transaction reports as error
@@ -125,7 +139,8 @@ public class RegistryService {
                 log.info("Submission set {} is registered already", submission.getSubmissionSet().getUniqueId());
                 return;
             }
-            checkNoDeprecatedDocumentIsTransformed();
+            checkReferencesAreResolved();
+            checkNoDeprecatedDocumentIsChanged();
             checkReferencedEntriesBelongToThePatient();
             checkUnique();
 
@@ -164,21 +179,111 @@ public class RegistryService {
                     && submission.getDocumentEntries().stream()
                             .allMatch(documentEntry -> registeredDocument(documentEntry.getUniqueId())
                                     .filter(registered -> isIdentical(documentEntry, registered))
-                                    .isPresent());
+                                    .isPresent())
+                    && areAssociationsRegistered();
         }
 
-        /** A deprecated document must not be appended to or transformed any further. */
-        private void checkNoDeprecatedDocumentIsTransformed() {
+        /**
+         * Whether every association of the submission is registered already, with the same type and between
+         * the same entries. The submission may use other entry UUIDs than the registry, so its entries are
+         * matched to the registered ones by unique ID. Associations to associations, such as the one that
+         * anchors a folder membership in the submission set, are matched after the associations they
+         * point to.
+         */
+        private boolean areAssociationsRegistered() {
+            var registeredUuids = registeredEntryUuids();
+            var associationUuids = submission.getAssociations().stream()
+                    .map(Association::getEntryUuid)
+                    .collect(Collectors.toSet());
+            var byTarget = submission.getAssociations().stream()
+                    .collect(Collectors.partitioningBy(association -> associationUuids.contains(association.getTargetUuid())));
+            return Stream.of(byTarget.get(false), byTarget.get(true))
+                    .allMatch(associations -> matchRegistered(associations, registeredUuids));
+        }
+
+        /**
+         * @return the registered entry UUIDs of the submission set, folders and document entries of the
+         *         submission that are registered, by their entry UUIDs in the submission
+         */
+        private Map<String, String> registeredEntryUuids() {
+            var registeredUuids = new HashMap<String, String>();
+            Stream.of(List.of(submission.getSubmissionSet()), submission.getFolders(), submission.getDocumentEntries())
+                    .flatMap(List::stream)
+                    .forEach(entry -> registered(Index.UNIQUE_ID, entry.getUniqueId()).stream()
+                            .findFirst()
+                            .ifPresent(registered -> registeredUuids.put(entry.getEntryUuid(), registered.getEntryUuid())));
+            return registeredUuids;
+        }
+
+        /**
+         * Matches each association to a registered one, and adds the registered entry UUIDs of the matches
+         * to the map, so that associations pointing to them can be matched next.
+         *
+         * @return whether every association has a registered match
+         */
+        private boolean matchRegistered(List<Association> associations, Map<String, String> registeredUuids) {
+            var matches = associations.stream()
+                    .map(association -> registeredAssociation(association, registeredUuids)
+                            .map(registered -> Map.entry(association.getEntryUuid(), registered.getEntryUuid())))
+                    .toList();
+            if (matches.stream().anyMatch(Optional::isEmpty)) {
+                return false;
+            }
+            matches.forEach(match -> registeredUuids.put(match.orElseThrow().getKey(), match.orElseThrow().getValue()));
+            return true;
+        }
+
+        private Optional<Association> registeredAssociation(Association association, Map<String, String> registeredUuids) {
+            var sourceUuid = registeredUuids.getOrDefault(association.getSourceUuid(), association.getSourceUuid());
+            var targetUuid = registeredUuids.getOrDefault(association.getTargetUuid(), association.getTargetUuid());
+            return metadataStore.search(Map.of(Index.SOURCE_UUID, List.of(sourceUuid), Index.TARGET_UUID, List.of(targetUuid)),
+                            entry -> entry instanceof Association registered
+                                    && registered.getAssociationType() == association.getAssociationType())
+                    .stream()
+                    .map(Association.class::cast)
+                    .findFirst();
+        }
+
+        /**
+         * Every association must refer to entries that are either in the submission or registered already.
+         * Otherwise the registry answers with {@code UnresolvedReferenceException} (ITI TF-3: 4.2.2).
+         */
+        private void checkReferencesAreResolved() {
+            var submittedUuids = Stream.of(List.of(submission.getSubmissionSet()), submission.getFolders(),
+                            submission.getDocumentEntries(), submission.getAssociations())
+                    .flatMap(List::stream)
+                    .map(RegistryObject::getEntryUuid)
+                    .collect(Collectors.toSet());
             submission.getAssociations().stream()
-                    .filter(association -> association.getAssociationType() == APPEND
-                            || association.getAssociationType() == TRANSFORM)
-                    .filter(association -> !search(FOR_DOCUMENT_ENTRY)
-                            .byUuid(c -> association.getTargetUuid())
+                    .flatMap(association -> Stream.of(association.getSourceUuid(), association.getTargetUuid()))
+                    .filter(uuid -> !submittedUuids.contains(uuid))
+                    .filter(uuid -> registered(Index.ENTRY_UUID, uuid).isEmpty())
+                    .findFirst()
+                    .ifPresent(uuid -> {
+                        throw new XdsRuntimeException(ErrorCode.UNRESOLVED_REFERENCE_EXCEPTION,
+                                "The entry " + uuid + " is neither in the submission nor in the registry",
+                                Severity.ERROR, uuid);
+                    });
+        }
+
+        /**
+         * A deprecated document must not be replaced, transformed, or appended to any further. Only the
+         * current version of a document can be the target of such a relationship.
+         */
+        private void checkNoDeprecatedDocumentIsChanged() {
+            submission.getAssociations().stream()
+                    .filter(association -> CHANGING_RELATIONSHIPS.contains(association.getAssociationType()))
+                    .map(Association::getTargetUuid)
+                    .filter(targetUuid -> !search(FOR_DOCUMENT_ENTRY)
+                            .byUuid(c -> targetUuid)
                             .havingStatus(DEPRECATED)
                             .find(submission).isEmpty())
                     .findFirst()
-                    .ifPresent(association -> {
-                        throw new XDSMetaDataException(ValidationMessage.DEPRECATED_OBJ_CANNOT_BE_TRANSFORMED);
+                    .ifPresent(targetUuid -> {
+                        throw new XdsRuntimeException(ErrorCode.REGISTRY_DEPRECATED_DOCUMENT_ERROR,
+                                "The document " + targetUuid
+                                        + " is deprecated and cannot be replaced, transformed, or appended to",
+                                Severity.ERROR, targetUuid);
                     });
         }
 
@@ -193,7 +298,10 @@ public class RegistryService {
                     .byReferenced(SubmissionContext::getAssociations)
                     .withoutPatientId(c -> patientId)
                     .find(submission);
-            if (!otherPatientsDocuments.isEmpty() || !otherPatientsFolders.isEmpty()) {
+            if (!otherPatientsDocuments.isEmpty()) {
+                throw new XDSMetaDataException(ValidationMessage.DOC_ENTRY_PATIENT_ID_WRONG);
+            }
+            if (!otherPatientsFolders.isEmpty()) {
                 throw new XDSMetaDataException(ValidationMessage.FOLDER_PATIENT_ID_WRONG);
             }
         }
@@ -224,12 +332,12 @@ public class RegistryService {
             Stream.of(submission.getFolders(), submission.getDocumentEntries(), submission.getAssociations(),
                             List.of(submission.getSubmissionSet()))
                     .flatMap(List::stream)
-                    .filter(entry -> isAssignedUuid(entryUuidOf(entry)))
-                    .filter(entry -> registered(Index.ENTRY_UUID, entryUuidOf(entry)).stream()
+                    .filter(entry -> isAssignedUuid(entry.getEntryUuid()))
+                    .filter(entry -> registered(Index.ENTRY_UUID, entry.getEntryUuid()).stream()
                             .anyMatch(registered -> !isSameDocument(entry, registered)))
                     .findFirst()
                     .ifPresent(entry -> {
-                        throw duplicate("entry UUID", entryUuidOf(entry));
+                        throw duplicate("entry UUID", entry.getEntryUuid());
                     });
         }
 
@@ -247,8 +355,8 @@ public class RegistryService {
         }
 
         /** Approves a new entry, gives it its entry UUID, and adds it to the update. */
-        private void prepareNewEntry(Object entry) {
-            setStatus(entry, APPROVED);
+        private void prepareNewEntry(RegistryObject entry) {
+            entry.setAvailabilityStatus(APPROVED);
             assignUuid(entry);
             submission.getUpdate().add(entry);
         }
@@ -257,7 +365,7 @@ public class RegistryService {
         private void prepareAssociation(Association association) {
             assignUuid(association);
             redirect(association);
-            setStatus(association, APPROVED);
+            association.setAvailabilityStatus(APPROVED);
             submission.getUpdate().add(association);
         }
 
@@ -280,7 +388,11 @@ public class RegistryService {
                     .forEach(this::touch);
         }
 
-        /** The replacing document becomes a member of every folder the replaced one is a member of. */
+        /**
+         * The replacing document becomes a member of every folder the replaced one is a member of. Like a
+         * folder membership that a client submits, each one is anchored in the submission set by a HasMember
+         * association of its own (ITI TF-3: 4.2.2.1.4).
+         */
         private void copyFolderMembership(Association replacement) {
             var containerUuids = search(FOR_ASSOCIATION_SOURCE)
                     .havingMember()
@@ -290,14 +402,22 @@ public class RegistryService {
                     .havingMember()
                     .byTargetUuid(c -> replacement.getSourceUuid())
                     .find(submission);
+            var replacingDocument = search(FOR_DOCUMENT_ENTRY)
+                    .byUuid(c -> replacement.getSourceUuid())
+                    .find(submission)
+                    .stream()
+                    .findFirst()
+                    .orElseThrow(() -> new XDSMetaDataException(ValidationMessage.SOURCE_UUID_NOT_FOUND));
             search(FOR_FOLDER).byUuids(c -> containerUuids).find(submission).stream()
                     .filter(folder -> !alreadyContaining.contains(folder.getEntryUuid()))
                     .forEach(folder -> {
                         touch(folder);
-                        var membership = new Association(HAS_MEMBER, "urn:uuid:" + UUID.randomUUID(),
-                                folder.getEntryUuid(), replacement.getSourceUuid());
-                        setStatus(membership, APPROVED);
-                        submission.getUpdate().add(membership);
+                        Associations.folderMembership(submission.getSubmissionSet(), folder, replacingDocument)
+                                .toList()
+                                .forEach(membership -> {
+                                    membership.setAvailabilityStatus(APPROVED);
+                                    submission.getUpdate().add(membership);
+                                });
                     });
         }
 
@@ -334,12 +454,11 @@ public class RegistryService {
          * Replaces a symbolic entry UUID by a {@code urn:uuid:} UUID, remembering the replacement in the
          * {@link SubmissionContext#getUuidMap() UUID map}, so that associations can be redirected to it.
          */
-        private void assignUuid(Object entry) {
-            var entryUuid = entryUuidOf(entry);
-            if (!isAssignedUuid(entryUuid)) {
-                var newEntryUuid = "urn:uuid:" + UUID.randomUUID();
-                submission.getUuidMap().put(entryUuid, newEntryUuid);
-                setEntryUuid(entry, newEntryUuid);
+        private void assignUuid(RegistryObject entry) {
+            var symbolicUuid = entry.getEntryUuid();
+            if (!isAssignedUuid(symbolicUuid)) {
+                entry.assignEntryUuid();
+                submission.getUuidMap().put(symbolicUuid, entry.getEntryUuid());
             }
         }
 
@@ -351,7 +470,7 @@ public class RegistryService {
         }
 
         /** A search in the registry as the submission sees it. */
-        private <E, R> Search<SubmissionContext, E, R> search(SearchResult<E, R> result) {
+        private <E extends RegistryObject, R> Search<SubmissionContext, E, R> search(SearchResult<E, R> result) {
             return Search.search(result, view);
         }
     }
@@ -362,7 +481,7 @@ public class RegistryService {
      * A document entry may repeat the unique ID of a registered one only if it is the identical document:
      * same patient, same hash, same size.
      */
-    private static void checkSubmittedAgain(DocumentEntry documentEntry, Object registered) {
+    private static void checkSubmittedAgain(DocumentEntry documentEntry, RegistryObject registered) {
         if (!(registered instanceof DocumentEntry registeredEntry)
                 || !Objects.equals(documentEntry.getPatientId(), registeredEntry.getPatientId())) {
             throw duplicate("unique ID", documentEntry.getUniqueId());
@@ -392,11 +511,11 @@ public class RegistryService {
 
     /** Symbolic entry UUIDs are replaced on registration; only a {@code urn:uuid:} one can collide. */
     private static boolean isAssignedUuid(String entryUuid) {
-        return entryUuid != null && entryUuid.startsWith("urn:uuid:");
+        return entryUuid != null && entryUuid.startsWith(URN.UUID_PREFIX);
     }
 
     /** A document submitted again may carry the entry UUID it was registered with. */
-    private static boolean isSameDocument(Object entry, Object registered) {
+    private static boolean isSameDocument(RegistryObject entry, RegistryObject registered) {
         return entry instanceof DocumentEntry documentEntry
                 && registered instanceof DocumentEntry registeredEntry
                 && Objects.equals(documentEntry.getUniqueId(), registeredEntry.getUniqueId());
@@ -415,7 +534,7 @@ public class RegistryService {
     }
 
     /** @return the registered entries under the key, without what a submission adds */
-    private List<Object> registered(Index index, Object key) {
+    private List<RegistryObject> registered(Index index, Object key) {
         return key == null ? List.of() : metadataStore.search(Map.of(index, List.of(key)), entry -> true);
     }
 

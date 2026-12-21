@@ -304,7 +304,7 @@ class Iti18SearchTest extends XdsServerTestBase {
     private static void storeOnDemandEntry(DocumentEntry stable) {
         var onDemand = SampleData.createDocumentEntry(stable.getPatientId());
         onDemand.setType(DocumentEntryType.ON_DEMAND);
-        onDemand.setEntryUuid("urn:uuid:" + UUID.randomUUID());
+        onDemand.assignEntryUuid();
         onDemand.setUniqueId("1.2.3." + System.nanoTime());
         onDemand.setAvailabilityStatus(AvailabilityStatus.APPROVED);
         // on-demand entries have no creation time, hash, size or legal authenticator

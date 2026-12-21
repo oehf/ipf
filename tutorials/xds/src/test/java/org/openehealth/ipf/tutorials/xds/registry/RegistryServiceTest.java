@@ -17,13 +17,18 @@ package org.openehealth.ipf.tutorials.xds.registry;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.xds.core.SampleData;
 import org.openehealth.ipf.commons.ihe.xds.core.XdsRuntimeException;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssigningAuthority;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationLabel;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Associations;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentRelationship;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Timestamp;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
@@ -31,7 +36,6 @@ import org.openehealth.ipf.commons.ihe.xds.core.responses.ErrorCode;
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Status;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.ValidationMessage;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.XDSMetaDataException;
-import org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries;
 import org.openehealth.ipf.tutorials.xds.registry.model.MetadataUpdate;
 import org.openehealth.ipf.tutorials.xds.registry.patient.DemoKnownPatients;
 import org.openehealth.ipf.tutorials.xds.registry.store.InMemoryMetadataStore;
@@ -43,6 +47,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -76,10 +81,10 @@ class RegistryServiceTest {
 
         assertEquals(Status.SUCCESS, registry.register(register).getStatus());
 
-        assertEquals(1 + 1 + 1 + 3, store.getEntries().size());
+        assertEquals(1 + 1 + 1 + 4, store.getEntries().size());
         var entryUuids = Set.of(register.getSubmissionSet().getEntryUuid(), folder.getEntryUuid(),
                 register.getDocumentEntries().get(0).getEntryUuid());
-        entryUuids.forEach(entryUuid -> assertTrue(entryUuid.startsWith("urn:uuid:"), entryUuid));
+        entryUuids.forEach(entryUuid -> assertTrue(entryUuid.startsWith(URN.UUID_PREFIX), entryUuid));
         register.getAssociations().forEach(association -> {
             assertEquals(AvailabilityStatus.APPROVED, association.getAvailabilityStatus());
             assertTrue(entryUuids.contains(association.getSourceUuid()), association.toString());
@@ -91,13 +96,23 @@ class RegistryServiceTest {
     @Test
     void aSubmissionForAnUnknownPatientIsRejected() {
         var knownPatients = new DemoKnownPatients();
-        knownPatients.setUnknownPatientIds(Set.of("unknown"));
+        knownPatients.setUnknownPatientIds(Set.of("unknown^^^&1.3&ISO"));
         registry.setKnownPatients(knownPatients);
         var register = SampleData.createRegisterDocumentSet();
         register.getSubmissionSet().getPatientId().setId("unknown");
 
         assertRejected(ValidationMessage.UNKNOWN_PATIENT_ID, register);
         assertTrue(store.getEntries().isEmpty());
+    }
+
+    /** A patient ID is unknown only in the domain of its assigning authority. */
+    @Test
+    void theSamePatientIdInAnotherDomainIsKnown() {
+        var knownPatients = new DemoKnownPatients();
+        knownPatients.setUnknownPatientIds(Set.of("unknown^^^&1.3&ISO"));
+
+        assertTrue(knownPatients.isKnown(new Identifiable("unknown", new AssigningAuthority("1.2.3", "ISO"))));
+        assertFalse(knownPatients.isKnown(new Identifiable("unknown", new AssigningAuthority("1.3", "ISO"))));
     }
 
     /**
@@ -186,9 +201,9 @@ class RegistryServiceTest {
         var second = fresh(SampleData.createRegisterDocumentSet());
         second.getFolders().clear();
         second.getAssociations().removeIf(association -> !association.getSourceUuid().equals("submissionSet01")
-                || association.getTargetUuid().equals("folder01"));
-        second.getAssociations().add(new Association(AssociationType.REPLACE, "replaces",
-                "document01", original.getEntryUuid()));
+                || association.getTargetUuid().equals("folder01") || association.getTargetUuid().equals("docFolderAss"));
+        second.getAssociations().add(Associations.relationship(DocumentRelationship.REPLACE,
+                second.getDocumentEntries().get(0), original.getEntryUuid()));
         registry.register(second);
 
         var replacement = second.getDocumentEntries().get(0);
@@ -217,12 +232,11 @@ class RegistryServiceTest {
         addendum.setEntryUuid("document02");
         addendum.setUniqueId("1.2.3." + OIDS.incrementAndGet());
         second.getDocumentEntries().add(addendum);
-        second.getAssociations().add(new Association(AssociationType.HAS_MEMBER, "addendumInSet",
-                "submissionSet01", "document02"));
-        second.getAssociations().add(new Association(AssociationType.REPLACE, "replaces",
-                "document01", original.getEntryUuid()));
-        second.getAssociations().add(new Association(AssociationType.APPEND, "appends",
-                "document02", original.getEntryUuid()));
+        second.getAssociations().add(Associations.member(second.getSubmissionSet(), addendum, AssociationLabel.ORIGINAL));
+        second.getAssociations().add(Associations.relationship(DocumentRelationship.REPLACE,
+                second.getDocumentEntries().get(0), original.getEntryUuid()));
+        second.getAssociations().add(Associations.relationship(DocumentRelationship.APPEND,
+                addendum, original.getEntryUuid()));
         registry.register(second);
 
         assertEquals(AvailabilityStatus.DEPRECATED, stored(DocumentEntry.class, original.getEntryUuid()).getAvailabilityStatus());
@@ -240,11 +254,11 @@ class RegistryServiceTest {
 
         var second = fresh(SampleData.createRegisterDocumentSet());
         // the new folder gets the registered document as member, and the new document replaces it
-        second.getAssociations().removeIf(association -> association.getEntryUuid().equals("docFolderAss"));
-        second.getAssociations().add(new Association(AssociationType.HAS_MEMBER, "originalInFolder",
-                "folder01", original.getEntryUuid()));
-        second.getAssociations().add(new Association(AssociationType.REPLACE, "replaces",
-                "document01", original.getEntryUuid()));
+        second.getAssociations().removeIf(association -> association.getEntryUuid().startsWith("docFolder"));
+        second.getAssociations().addAll(
+                Associations.folderMembership(second.getSubmissionSet(), second.getFolders().get(0), original).toList());
+        second.getAssociations().add(Associations.relationship(DocumentRelationship.REPLACE,
+                second.getDocumentEntries().get(0), original.getEntryUuid()));
         registry.register(second);
 
         var folder = second.getFolders().get(0);
@@ -278,6 +292,19 @@ class RegistryServiceTest {
         assertDuplicate(again);
     }
 
+    /**
+     * A submission that repeats every entry of a registered one, but adds associations between them, is no
+     * repeat. Its submission set is a duplicate then.
+     */
+    @Test
+    void aSubmissionWithARegisteredSubmissionSetAndNewAssociationsIsRejected() {
+        var first = withHashAndSize(SampleData.createRegisterDocumentSet());
+        first.getAssociations().removeIf(association -> association.getEntryUuid().startsWith("docFolder"));
+        registry.register(first);
+
+        assertDuplicate(withHashAndSize(SampleData.createRegisterDocumentSet()));
+    }
+
     /** A deprecated document must not be appended to or transformed any further. */
     @Test
     void aDeprecatedDocumentCannotBeAppendedTo() {
@@ -289,9 +316,36 @@ class RegistryServiceTest {
         store.register(deprecation);
 
         var second = fresh(SampleData.createRegisterDocumentSet());
-        second.getAssociations().add(new Association(AssociationType.APPEND, "appends",
-                "document01", original.getEntryUuid()));
-        assertRejected(ValidationMessage.DEPRECATED_OBJ_CANNOT_BE_TRANSFORMED, second);
+        second.getAssociations().add(Associations.relationship(DocumentRelationship.APPEND,
+                second.getDocumentEntries().get(0), original.getEntryUuid()));
+        assertError(ErrorCode.REGISTRY_DEPRECATED_DOCUMENT_ERROR, second);
+    }
+
+    /** A replaced document is deprecated, and its replacement is the only one it can have. */
+    @Test
+    void aDeprecatedDocumentCannotBeReplacedAgain() {
+        var first = SampleData.createRegisterDocumentSet();
+        var original = first.getDocumentEntries().get(0);
+        registry.register(first);
+        var deprecation = new MetadataUpdate();
+        deprecation.changeStatus(original.getEntryUuid(), AvailabilityStatus.DEPRECATED);
+        store.register(deprecation);
+
+        var second = fresh(SampleData.createRegisterDocumentSet());
+        second.getAssociations().add(Associations.relationship(DocumentRelationship.REPLACE,
+                second.getDocumentEntries().get(0), original.getEntryUuid()));
+        assertError(ErrorCode.REGISTRY_DEPRECATED_DOCUMENT_ERROR, second);
+    }
+
+    /** An association must not refer to an entry that is neither in the submission nor registered. */
+    @Test
+    void anAssociationToAnUnknownEntryIsRejected() {
+        var register = SampleData.createRegisterDocumentSet();
+        register.getAssociations().add(Associations.relationship(DocumentRelationship.REPLACE,
+                register.getDocumentEntries().get(0), URN.UUID_PREFIX + UUID.randomUUID()));
+
+        assertError(ErrorCode.UNRESOLVED_REFERENCE_EXCEPTION, register);
+        assertTrue(store.getEntries().isEmpty());
     }
 
     private void assertRejected(ValidationMessage expected, RegisterDocumentSet register) {
@@ -300,8 +354,12 @@ class RegistryServiceTest {
     }
 
     private void assertDuplicate(RegisterDocumentSet register) {
+        assertError(ErrorCode.DUPLICATE_UNIQUE_ID_IN_REGISTRY, register);
+    }
+
+    private void assertError(ErrorCode expected, RegisterDocumentSet register) {
         var exception = assertThrows(XdsRuntimeException.class, () -> registry.register(register));
-        assertEquals(ErrorCode.DUPLICATE_UNIQUE_ID_IN_REGISTRY, exception.getErrorCode());
+        assertEquals(expected, exception.getErrorCode());
     }
 
     private static RegisterDocumentSet withHashAndSize(RegisterDocumentSet register) {
@@ -320,7 +378,7 @@ class RegistryServiceTest {
     /** @return the registered entry with the given UUID, as the store holds it */
     private <T> T stored(Class<T> type, String entryUuid) {
         return store.getEntries().stream()
-                .filter(entry -> entryUuid.equals(MetadataEntries.entryUuidOf(entry)))
+                .filter(entry -> entryUuid.equals(entry.getEntryUuid()))
                 .map(type::cast)
                 .findFirst()
                 .orElseThrow();

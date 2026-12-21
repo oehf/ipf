@@ -188,16 +188,21 @@ public abstract class XdsServerTestBase extends StandardTestContainer {
             // OIDs, so they cannot simply be UUIDs like the entry uuids are.
             var newUuids = new HashMap<String, String>();
             List.<XDSMetaClass>of(register.getSubmissionSet(), docEntry, register.getFolders().get(0)).forEach(entry -> {
-                var fresh = "urn:uuid:" + UUID.randomUUID();
-                newUuids.put(entry.getEntryUuid(), fresh);
-                entry.setEntryUuid(fresh);
+                var symbolicUuid = entry.getEntryUuid();
+                entry.assignEntryUuid();
+                newUuids.put(symbolicUuid, entry.getEntryUuid());
                 entry.setUniqueId(newOid());
                 entry.getPatientId().setId(sharedPatientId);
+            });
+            // an association may target another association, so all of them get their new UUID first
+            register.getAssociations().forEach(association -> {
+                var symbolicUuid = association.getEntryUuid();
+                association.assignEntryUuid();
+                newUuids.put(symbolicUuid, association.getEntryUuid());
             });
             register.getAssociations().forEach(association -> {
                 association.setSourceUuid(newUuids.getOrDefault(association.getSourceUuid(), association.getSourceUuid()));
                 association.setTargetUuid(newUuids.getOrDefault(association.getTargetUuid(), association.getTargetUuid()));
-                association.setEntryUuid("urn:uuid:" + UUID.randomUUID());
             });
             docEntry.setUniqueId(uniqueId);
             customizer.accept(docEntry);

@@ -81,7 +81,7 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
     <bean id="knownPatients" class="org.openehealth.ipf.tutorials.xds.registry.patient.DemoKnownPatients">
         <property name="unknownPatientIds">
             <set>
-                <value>1111111</value>
+                <value>1111111^^^&amp;1.3&amp;ISO</value>
             </set>
         </property>
     </bean>
@@ -151,11 +151,4 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
 
     <bean id="mockedSender" class="org.openehealth.ipf.commons.audit.queue.RecordingAuditMessageQueue"/>
 
-
 </beans>
-        
-    <!--http-conf:conduit name="*.http-conduit">
-        <http-conf:client ProxyServer="localhost" ProxyServerPort="8888" ProxyServerType="HTTP" AllowChunking="false"/>
-    </http-conf:conduit-->
-
-        

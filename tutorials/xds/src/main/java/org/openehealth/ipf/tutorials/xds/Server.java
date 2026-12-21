@@ -27,6 +27,7 @@ import java.io.IOException;
  * This class starts the registry and repository from the command line.
  *
  * @author Jens Riemschneider
+ * @since 6.2
  */
 public final class Server {
 

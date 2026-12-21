@@ -34,6 +34,7 @@ import java.util.Set;
  *
  * @author Christian Ohr
  * @see AuthorizedPager
+ * @since 6.2
  */
 public interface AuthorizationDecisionPoint {
 

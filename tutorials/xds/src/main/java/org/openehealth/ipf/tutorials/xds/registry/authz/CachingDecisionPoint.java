@@ -49,6 +49,7 @@ import java.util.stream.Collectors;
  *
  * @author Christian Ohr
  * @see AuthorizationDecisionPoint
+ * @since 6.2
  */
 @Slf4j
 public class CachingDecisionPoint implements AuthorizationDecisionPoint {

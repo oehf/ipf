@@ -128,6 +128,31 @@ class RepositoryServiceTest {
         assertTrue(store.get("1.2.3.added").isEmpty());
     }
 
+    /** A document that cannot be stored takes out the documents of the same submission stored before it. */
+    @Test
+    void aFailureToStoreRemovesTheDocumentsStoredBefore() {
+        var failingStore = new InMemoryDocumentStore() {
+            @Override
+            public boolean store(Document document) {
+                if ("1.2.3.failing".equals(document.getDocumentEntry().getUniqueId())) {
+                    throw new IllegalStateException("Cannot store the document");
+                }
+                return super.store(document);
+            }
+        };
+        repository.setDocumentStore(failingStore);
+        var provide = provide();
+        var stored = provide.getDocuments().get(0).getDocumentEntry();
+        var failing = new Document(SampleData.createDocumentEntry(stored.getPatientId()), SampleData.createDataHandler());
+        failing.getDocumentEntry().setUniqueId("1.2.3.failing");
+        failing.getDocumentEntry().setHash(null);
+        failing.getDocumentEntry().setSize(null);
+        provide.getDocuments().add(failing);
+
+        assertThrows(IllegalStateException.class, () -> repository.provide(provide));
+        assertTrue(failingStore.get(stored.getUniqueId()).isEmpty());
+    }
+
     // --- Retrieve
 
     @Test
