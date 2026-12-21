@@ -146,9 +146,9 @@ public class ParticipantObjectIdentificationType implements Serializable, Valida
      */
     @Override
     public void validate() {
-        // CP-2399 - either object name or query must be present
-        if (participantObjectName == null && participantObjectQuery == null) {
-            throw new AuditException("Either participantObjectName or participantObjectQuery must be set");
+        // CP-2399, xs:choice in the DICOM schema: exactly one of object name and query must be present
+        if ((participantObjectName == null) == (participantObjectQuery == null)) {
+            throw new AuditException("Exactly one of participantObjectName or participantObjectQuery must be set");
         }
         if (participantObjectIDTypeCode == ParticipantObjectIdTypeCode.StudyInstanceUID &&
                 getParticipantObjectDescriptions().isEmpty())
