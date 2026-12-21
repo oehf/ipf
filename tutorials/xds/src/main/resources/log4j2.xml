@@ -9,6 +9,9 @@
     </Appenders>
     
     <Loggers>
+        <!-- the messages of the loggingFeature, and what the routes log -->
+        <Logger name="org.apache.cxf.services" level="INFO"/>
+        <Logger name="org.openehealth.ipf.tutorials.xds" level="INFO"/>
         <Root level="WARN">
             <AppenderRef ref="CONSOLE"/>
         </Root>
