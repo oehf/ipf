@@ -285,7 +285,7 @@ class AuthorizationTest extends XdsServerTestBase {
 
         return IntStream.rangeClosed(1, count).mapToObj(i -> {
             var entry = SampleData.createRegisterDocumentSet().getDocumentEntries().get(0);
-            entry.setEntryUuid("urn:uuid:" + UUID.randomUUID());
+            entry.assignEntryUuid();
             // three digits without a leading zero, so that the lexicographic order of the unique ids is
             // their numeric order and the expected page is easy to state
             entry.setUniqueId(prefix + (100 + i));

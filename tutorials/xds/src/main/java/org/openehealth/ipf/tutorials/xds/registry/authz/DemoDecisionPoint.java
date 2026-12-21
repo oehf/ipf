@@ -40,6 +40,7 @@ import java.util.stream.Collectors;
  * full when entries in the scanned band are denied. It is not meant as a policy language.
  *
  * @author Christian Ohr
+ * @since 6.2
  */
 @Slf4j
 public class DemoDecisionPoint implements AuthorizationDecisionPoint {

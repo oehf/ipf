@@ -18,6 +18,7 @@ package org.openehealth.ipf.tutorials.xds.repository;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.camel.Exchange;
 import org.apache.camel.LoggingLevel;
 import org.apache.camel.Processor;
 import org.apache.camel.builder.RouteBuilder;
@@ -68,25 +69,33 @@ public class RepositoryRouteBuilder extends RouteBuilder {
 
         // Provide and Register Document Set
         from("xds-iti41:xds-iti41?features=#loggingFeature")
-            // The documents are stored before the registry has accepted the submission, so whatever goes
-            // wrong after that must take them out again. The exception still fails the transaction.
-            .onException(Exception.class)
-                .process(removeStoredDocuments())
-            .end()
             .process(iti41RequestValidator())
             .transform().body(ProvideAndRegisterDocumentSet.class, request ->
                 repositoryService.provide(request))
             .setProperty(PROVIDED, body())
             .transform().body(Provided.class, Provided::registration)
-            .log(LoggingLevel.INFO, log, "Send to ITI-42 endpoint: " + registryEndpoint)
-            .to(registryEndpoint)
-            // A rejection by the registry arrives as a response, not as an exception, and is passed on to
-            // the consumer as it is -- after the documents of the rejected submission are removed
-            .choice()
-                .when().body(Response.class, response -> response.getStatus() != Status.SUCCESS)
-                    .process(removeStoredDocuments())
-            .end()
-            .process(iti41ResponseValidator());
+            // The documents are stored before the registry has accepted the submission, so whatever goes
+            // wrong after that must take them out again. This is a doTry block rather than onException,
+            // because the route has no error handler that would apply onException clauses. The exception
+            // still fails the transaction.
+            // If the registry registered the submission but its response was lost, for example by a
+            // timeout, the documents are removed although their metadata is registered. Retrieving them
+            // then fails until the client submits them again. A production repository would rather keep
+            // documents whose registration is uncertain, and reconcile them with the registry later.
+            .doTry()
+                .log(LoggingLevel.INFO, log, "Send to ITI-42 endpoint: " + registryEndpoint)
+                .to(registryEndpoint)
+                // A rejection by the registry arrives as a response, not as an exception, and is passed
+                // on to the consumer as it is, after the documents of the rejected submission are removed.
+                .process(removeStoredDocumentsIfRejected())
+                .process(iti41ResponseValidator())
+            .doCatch(Exception.class)
+                .process(removeStoredDocuments())
+                .process(exchange -> {
+                    var e =  exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
+                    throw e != null ? e : new RuntimeException("Exception caught");
+                })
+            .end();
 
         // Retrieve Document Set
         from("xds-iti43:xds-iti43?features=#loggingFeature")
@@ -95,6 +104,15 @@ public class RepositoryRouteBuilder extends RouteBuilder {
             .transform().body(RetrieveDocumentSet.class, request ->
                 repositoryService.retrieve(request))
             .process(iti43ResponseValidator());
+    }
+
+    /** Removes the documents of the submission if the registry answered with anything but a success. */
+    private Processor removeStoredDocumentsIfRejected() {
+        return exchange -> {
+            if (exchange.getMessage().getMandatoryBody(Response.class).getStatus() != Status.SUCCESS) {
+                removeStoredDocuments().process(exchange);
+            }
+        };
     }
 
     /** Removes the documents the submission in the {@link #PROVIDED} property stored, if it got that far. */

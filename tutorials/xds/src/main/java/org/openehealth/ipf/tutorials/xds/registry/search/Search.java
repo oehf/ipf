@@ -22,12 +22,12 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.Code;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntryType;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.Query;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.QueryList;
 import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore;
 import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore.Index;
-import org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -45,7 +45,6 @@ import static org.openehealth.ipf.tutorials.xds.registry.search.Comparators.cont
 import static org.openehealth.ipf.tutorials.xds.registry.search.Comparators.evalQueryList;
 import static org.openehealth.ipf.tutorials.xds.registry.search.Comparators.matchesCode;
 import static org.openehealth.ipf.tutorials.xds.registry.search.Comparators.matchesEntryType;
-import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.statusOf;
 
 /**
  * A search looks up entries in the {@link MetadataStore}, reading its parameters from a context object of
@@ -77,7 +76,7 @@ import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.s
  * @author Christian Ohr
  * @since 6.2
  */
-public final class Search<C, E, R> implements Consumer<C> {
+public final class Search<C, E extends RegistryObject, R> implements Consumer<C> {
 
     private final SearchResult<E, R> result;
     private final MetadataStore store;
@@ -95,7 +94,7 @@ public final class Search<C, E, R> implements Consumer<C> {
      * @param store  the store to search in
      * @return a new search, to be completed by {@link #into}
      */
-    public static <C, E, R> Search<C, E, R> search(SearchResult<E, R> result, MetadataStore store) {
+    public static <C, E extends RegistryObject, R> Search<C, E, R> search(SearchResult<E, R> result, MetadataStore store) {
         return new Search<>(result, store);
     }
 
@@ -149,11 +148,11 @@ public final class Search<C, E, R> implements Consumer<C> {
     }
 
     /** Associations whose target is one of the given entries. */
-    public Search<C, E, R> byTargets(Function<? super C, ? extends Collection<?>> entries) {
+    public Search<C, E, R> byTargets(Function<? super C, ? extends Collection<? extends RegistryObject>> entries) {
         requireType(Association.class, "targets");
         return byIndex(Index.TARGET_UUID, context -> {
             var found = entries.apply(context);
-            return found == null ? null : found.stream().map(MetadataEntries::entryUuidOf).toList();
+            return found == null ? null : found.stream().map(RegistryObject::getEntryUuid).toList();
         });
     }
 
@@ -173,7 +172,7 @@ public final class Search<C, E, R> implements Consumer<C> {
 
     /** Entries with the given availability status. */
     public Search<C, E, R> havingStatus(AvailabilityStatus status) {
-        return filter((entry, context) -> Comparators.matchesValue(status, statusOf(entry)));
+        return filter((entry, context) -> Comparators.matchesValue(status, entry.getAvailabilityStatus()));
     }
 
     /** HasMember associations. */

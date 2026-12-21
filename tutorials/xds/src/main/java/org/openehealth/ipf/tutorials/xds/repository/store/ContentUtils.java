@@ -27,6 +27,7 @@ import java.util.HexFormat;
  * These utilities read, measure and hash the content of documents.
  *
  * @author Jens Riemschneider
+ * @since 6.2
  */
 public final class ContentUtils {
 

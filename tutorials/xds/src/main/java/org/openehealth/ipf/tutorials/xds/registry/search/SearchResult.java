@@ -19,6 +19,7 @@ import lombok.Getter;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore;
 
@@ -33,7 +34,7 @@ import java.util.function.Function;
  * @author Jens Riemschneider
  * @since 6.2
  */
-public final class SearchResult<E, R> {
+public final class SearchResult<E extends RegistryObject, R> {
 
     public static final SearchResult<DocumentEntry, DocumentEntry> FOR_DOCUMENT_ENTRY =
             new SearchResult<>("DOC_ENTRY", DocumentEntry.class, Function.identity());
@@ -65,11 +66,11 @@ public final class SearchResult<E, R> {
     /**
      * @return whether the stored entry is of the type searched for. Subclasses do not count.
      */
-    boolean isOfType(Object entry) {
+    boolean isOfType(RegistryObject entry) {
         return entry.getClass() == type;
     }
 
-    E cast(Object entry) {
+    E cast(RegistryObject entry) {
         return type.cast(entry);
     }
 

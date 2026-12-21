@@ -17,6 +17,7 @@ package org.openehealth.ipf.tutorials.xds.registry.model;
 
 import lombok.ToString;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Timestamp;
 
 import java.util.ArrayList;
@@ -41,7 +42,7 @@ import java.util.Objects;
 @ToString
 public class MetadataUpdate {
 
-    private final List<Object> entries = new ArrayList<>();
+    private final List<RegistryObject> entries = new ArrayList<>();
     private final Map<String, AvailabilityStatus> statusChanges = new LinkedHashMap<>();
     private final Map<String, Timestamp> lastUpdateTimes = new LinkedHashMap<>();
 
@@ -50,7 +51,7 @@ public class MetadataUpdate {
      *
      * @param entry a document entry, folder, submission set or association
      */
-    public void add(Object entry) {
+    public void add(RegistryObject entry) {
         entries.add(Objects.requireNonNull(entry, "entry"));
     }
 
@@ -70,7 +71,7 @@ public class MetadataUpdate {
     }
 
     /** @return the new entries, in the order they were added */
-    public List<Object> getEntries() {
+    public List<RegistryObject> getEntries() {
         return Collections.unmodifiableList(entries);
     }
 

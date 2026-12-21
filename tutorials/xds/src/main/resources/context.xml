@@ -81,7 +81,7 @@ http://openehealth.org/schema/ipf-commons-core.xsd">
     <bean id="knownPatients" class="org.openehealth.ipf.tutorials.xds.registry.patient.DemoKnownPatients">
         <property name="unknownPatientIds">
             <set>
-                <value>1111111</value>
+                <value>1111111^^^&amp;1.3&amp;ISO</value>
             </set>
         </property>
     </bean>

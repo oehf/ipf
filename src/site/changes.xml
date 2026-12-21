@@ -28,6 +28,10 @@
                 Added the Associations factory and new request builder methods (including an ITI-57 update builder)
                 that create spec-conformant XDS associations from metadata objects instead of raw UUIDs.
             </action>
+            <action issue="536" dev="ohr" type="update">
+                Rewrote the XDS tutorial in Java and made its registry and repository conform to the XDS specification.
+                The standalone server now also runs over TLS.
+            </action>
         </release>
         <release version="6.1.0" description="IPF 6.1.0" date="">
             <action issue="533" dev="ohr" type="fix">

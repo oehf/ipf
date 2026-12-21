@@ -17,11 +17,13 @@ package org.openehealth.ipf.tutorials.xds.registry.search;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Associations;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
-import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentRelationship;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.tutorials.xds.registry.store.InMemoryMetadataStore;
 
 import java.util.ArrayList;
@@ -54,11 +56,14 @@ class SearchTest {
 
     @BeforeEach
     void fillStore() {
-        store.store(documentEntry("urn:uuid:1", AvailabilityStatus.APPROVED));
-        store.store(documentEntry("urn:uuid:2", AvailabilityStatus.DEPRECATED));
-        store.store(documentEntry("urn:uuid:3", AvailabilityStatus.APPROVED));
-        store.store(association("urn:uuid:10", AssociationType.HAS_MEMBER, "urn:uuid:folder", "urn:uuid:1"));
-        store.store(association("urn:uuid:11", AssociationType.APPEND, "urn:uuid:3", "urn:uuid:1"));
+        var first = documentEntry("urn:uuid:1", AvailabilityStatus.APPROVED);
+        var third = documentEntry("urn:uuid:3", AvailabilityStatus.APPROVED);
+        var folder = approved(new Folder(), "urn:uuid:folder");
+        var submissionSet = approved(new SubmissionSet(), "urn:uuid:set");
+        List.of(first, documentEntry("urn:uuid:2", AvailabilityStatus.DEPRECATED), third, folder, submissionSet)
+                .forEach(store::store);
+        Associations.folderMembership(submissionSet, folder, first).toList().forEach(this::storeApproved);
+        storeApproved(Associations.relationship(DocumentRelationship.APPEND, third, first));
     }
 
     @Test
@@ -122,7 +127,7 @@ class SearchTest {
         assertThrows(IllegalStateException.class, () -> search.accept(new Context(List.of("urn:uuid:1"))));
     }
 
-    private <E, R> Search<Context, E, R> search(SearchResult<E, R> result) {
+    private <E extends RegistryObject, R> Search<Context, E, R> search(SearchResult<E, R> result) {
         return Search.search(result, store);
     }
 
@@ -133,13 +138,18 @@ class SearchTest {
         return entry;
     }
 
-    private static Association association(String entryUuid, AssociationType type, String source, String target) {
-        var association = new Association(type, entryUuid, source, target);
-        association.setAvailabilityStatus(AvailabilityStatus.APPROVED);
-        return association;
+    private static <T extends RegistryObject> T approved(T entry, String entryUuid) {
+        entry.setEntryUuid(entryUuid);
+        entry.setAvailabilityStatus(AvailabilityStatus.APPROVED);
+        return entry;
+    }
+
+    private void storeApproved(RegistryObject entry) {
+        entry.setAvailabilityStatus(AvailabilityStatus.APPROVED);
+        store.store(entry);
     }
 
     private static List<String> entryUuids(List<Object> entries) {
-        return entries.stream().map(entry -> ((XDSMetaClass) entry).getEntryUuid()).toList();
+        return entries.stream().map(entry -> ((RegistryObject) entry).getEntryUuid()).toList();
     }
 }

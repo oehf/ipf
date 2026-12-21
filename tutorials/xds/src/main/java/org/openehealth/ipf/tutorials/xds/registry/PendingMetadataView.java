@@ -16,6 +16,7 @@
 package org.openehealth.ipf.tutorials.xds.registry;
 
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.tutorials.xds.registry.model.MetadataUpdate;
 import org.openehealth.ipf.tutorials.xds.registry.store.MetadataStore;
 
@@ -24,9 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-
-import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.entryUuidOf;
-import static org.openehealth.ipf.tutorials.xds.registry.model.MetadataEntries.setStatus;
 
 /**
  * This view of the registry is what the searches of a registration run against.
@@ -65,14 +63,14 @@ class PendingMetadataView implements MetadataStore {
     }
 
     @Override
-    public List<Object> search(Map<Index, ? extends Collection<?>> keys, Predicate<Object> filter) {
+    public List<RegistryObject> search(Map<Index, ? extends Collection<?>> keys, Predicate<? super RegistryObject> filter) {
         var registered = store.search(keys, entry -> true).stream().map(this::withPendingChanges);
         var pending = update.getEntries().stream().filter(entry -> isIndexed(entry, keys));
         return Stream.concat(registered, pending).filter(filter).toList();
     }
 
     @Override
-    public List<Object> getEntries() {
+    public List<RegistryObject> getEntries() {
         return Stream.concat(
             store.getEntries().stream().map(this::withPendingChanges), update.getEntries().stream())
                 .toList();
@@ -85,15 +83,15 @@ class PendingMetadataView implements MetadataStore {
     }
 
     /** @return whether the entry is one the submission adds, rather than a registered one */
-    boolean isPending(Object entry) {
+    boolean isPending(RegistryObject entry) {
         return update.getEntries().stream().anyMatch(pending -> pending == entry);
     }
 
-    private Object withPendingChanges(Object registered) {
-        var entryUuid = entryUuidOf(registered);
+    private RegistryObject withPendingChanges(RegistryObject registered) {
+        var entryUuid = registered.getEntryUuid();
         var status = update.getStatusChanges().get(entryUuid);
         if (status != null) {
-            setStatus(registered, status);
+            registered.setAvailabilityStatus(status);
         }
         var lastUpdateTime = update.getLastUpdateTimes().get(entryUuid);
         if (lastUpdateTime != null && registered instanceof Folder folder) {
@@ -103,7 +101,7 @@ class PendingMetadataView implements MetadataStore {
     }
 
     /** Whether the store would find the entry under the given keys: in every index, under any key. */
-    private static boolean isIndexed(Object entry, Map<Index, ? extends Collection<?>> keys) {
+    private static boolean isIndexed(RegistryObject entry, Map<Index, ? extends Collection<?>> keys) {
         return keys.entrySet().stream().allMatch(lookup -> {
             var key = lookup.getKey().keyOf(entry);
             return key != null && lookup.getValue().contains(key);

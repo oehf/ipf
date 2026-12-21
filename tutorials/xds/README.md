@@ -79,7 +79,7 @@ deployment would replace:
 | `KnownPatients`              | `DemoKnownPatients`     | know the patients from a patient identity feed (ITI-8, ITI-44)  |
 | `AuthorizationDecisionPoint` | `DemoDecisionPoint`     | evaluate consent per document and requestor                     |
 
-`DemoKnownPatients` knows every patient except those configured as unknown (`1111111`), so that the
+`DemoKnownPatients` knows every patient except those configured as unknown (`1111111^^^&1.3&ISO`), so that the
 `XDSUnknownPatientId` error can be tried out.
 
 ## Limitations

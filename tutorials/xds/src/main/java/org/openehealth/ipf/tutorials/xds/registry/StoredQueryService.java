@@ -17,6 +17,7 @@ package org.openehealth.ipf.tutorials.xds.registry;
 
 import lombok.Getter;
 import lombok.Setter;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.QueryRegistry;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.FetchQuery;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.query.FindDispensesQuery;
@@ -124,7 +125,7 @@ public class StoredQueryService {
         return context.getResp();
     }
 
-    private <E, R> Search<QueryContext, E, R> search(SearchResult<E, R> result) {
+    private <E extends RegistryObject, R> Search<QueryContext, E, R> search(SearchResult<E, R> result) {
         return Search.search(result, metadataStore);
     }
 
@@ -308,6 +309,9 @@ public class StoredQueryService {
             search(FOR_ASSOCIATION).havingMember().bySources(SUBMISSION_SETS).byTargets(DOCUMENTS).into(ASSOCIATIONS).accept(context);
             search(FOR_ASSOCIATION).havingMember().bySources(SUBMISSION_SETS).byTargets(FOLDERS).into(ASSOCIATIONS).accept(context);
             search(FOR_ASSOCIATION).havingMember().bySources(FOLDERS).byTargets(DOCUMENTS).into(ASSOCIATIONS).accept(context);
+            // A submission set may also add its documents to folders it does not contain itself. These folder
+            // memberships are members of the submission set, but their folders are not in FOLDERS.
+            search(FOR_ASSOCIATION).havingMember().byUuids(c -> memberUuids).byTargets(DOCUMENTS).into(ASSOCIATIONS).accept(context);
             search(FOR_ASSOCIATION).havingMember().bySources(SUBMISSION_SETS).byTargets(ASSOCIATIONS).into(ASSOCIATIONS).accept(context);
         }
 
