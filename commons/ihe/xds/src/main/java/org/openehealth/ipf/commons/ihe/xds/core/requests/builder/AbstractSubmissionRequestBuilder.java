@@ -20,11 +20,13 @@ import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Association;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationLabel;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Code;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Associations;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentRelationship;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Timestamp;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
@@ -39,11 +41,16 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Abstract builder to support build for certain types of
+ * Base class of the builders for submission requests, which consist of a SubmissionSet, Folders,
+ * DocumentEntries, and Associations.
+ * <p>
+ * If the builder generates missing values, {@link #build()} assigns the missing uniqueIds and
+ * entryUUIDs as well as the submission time of the SubmissionSet, and adds the missing SubmissionSet
+ * HasMember associations.
  *
- * @param <T> The Type of builder.
- * @param <R> The Type of class to build.
- * @param <D> The Type of documents currently processed.
+ * @param <T> the type of the concrete builder.
+ * @param <R> the type of the request to build.
+ * @param <D> the type of the submitted documents.
  */
 @SuppressWarnings("unchecked")
 abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequestBuilder<T, R, D>, R, D> {
@@ -55,6 +62,17 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
     private final List<Association> associations = new ArrayList<>();
     private final List<Function<SubmissionSet, List<Association>>> deferredAssociations = new ArrayList<>();
 
+    /**
+     * Creates a builder that uses the given SubmissionSet in each call of {@link #build()}.
+     * <p>
+     * If <code>autoGenerate</code> is set, {@link #build()} writes the generated values into the
+     * given SubmissionSet, so a builder created this way must not be used for more than one request.
+     *
+     * @param autoGenerate <code>true</code> if the builder shall assign missing identifiers and
+     *                     associations.
+     * @param submissionSet the SubmissionSet of the request.
+     * @param documentMapper extracts the DocumentEntry from a submitted document.
+     */
     public AbstractSubmissionRequestBuilder(boolean autoGenerate, @NonNull SubmissionSet submissionSet,
             Function<D, DocumentEntry> documentMapper) {
         this.autoGenerate = autoGenerate;
@@ -78,7 +96,8 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
     public AbstractSubmissionRequestBuilder(@NonNull Consumer<SubmissionSet> submissionSetCustomizer,
             Function<D, DocumentEntry> documentMapper) {
         this.autoGenerate = true;
-        this.submissionSetProvider = docEntries -> prepopulatedSubmissionSet(docEntries, submissionSetCustomizer);
+        this.submissionSetProvider = docEntries ->
+            prepopulatedSubmissionSet(docEntries, submissionSetCustomizer);
         this.documentMapper = documentMapper;
     }
 
@@ -153,7 +172,8 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
      * @since 6.2
      */
     public T withFolderMembership(@NonNull Folder folder, @NonNull DocumentEntry documentEntry) {
-        return withDeferredAssociations(set -> Associations.folderMembership(set, folder, documentEntry).toList());
+        return withDeferredAssociations(set ->
+            Associations.folderMembership(set, folder, documentEntry).toList());
     }
 
     /**
@@ -169,9 +189,33 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
      * @return this builder.
      * @since 6.2
      */
-    public T withRelationship(@NonNull DocumentRelationship relationship, @NonNull DocumentEntry source,
+    public T withRelationship(@NonNull DocumentRelationship relationship,
+                              @NonNull DocumentEntry source,
                               @NonNull String targetUuid) {
-        return withDeferredAssociations(set -> List.of(Associations.relationship(relationship, source, targetUuid)));
+        return withDeferredAssociations(set ->
+            List.of(Associations.relationship(relationship, source, targetUuid)));
+    }
+
+    /**
+     * Adds a document relationship from a submitted DocumentEntry to a DocumentEntry that is already
+     * present in the receiving actor, and documents it with a code (associationDocumentation).
+     * <p>
+     * The association is created in {@link #build()}, so the source may still lack an entryUUID
+     * if this builder assigns it automatically.
+     *
+     * @param relationship the kind of relationship.
+     * @param source the submitted DocumentEntry.
+     * @param targetUuid the entryUUID of the existing DocumentEntry in <code>urn:uuid:</code> format.
+     * @param documentationCode the code that documents the relationship.
+     * @return this builder.
+     * @since 6.2
+     */
+    public T withRelationship(@NonNull DocumentRelationship relationship,
+                              @NonNull DocumentEntry source,
+                              @NonNull String targetUuid,
+                              @NonNull Code documentationCode) {
+        return withDeferredAssociations(set ->
+            List.of(Associations.relationship(relationship, source, targetUuid, documentationCode)));
     }
 
     /**
@@ -186,9 +230,33 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
      * @return this builder.
      * @since 6.2
      */
-    public T withRelationship(@NonNull DocumentRelationship relationship, @NonNull DocumentEntry source,
+    public T withRelationship(@NonNull DocumentRelationship relationship,
+                              @NonNull DocumentEntry source,
                               @NonNull DocumentEntry target) {
-        return withDeferredAssociations(set -> List.of(Associations.relationship(relationship, source, target)));
+        return withDeferredAssociations(set ->
+            List.of(Associations.relationship(relationship, source, target)));
+    }
+
+    /**
+     * Adds a document relationship between two DocumentEntries, and documents it with a code
+     * (associationDocumentation).
+     * <p>
+     * The association is created in {@link #build()}, so both DocumentEntries may still lack an
+     * entryUUID if this builder assigns them automatically.
+     *
+     * @param relationship the kind of relationship.
+     * @param source the submitted DocumentEntry.
+     * @param target the related DocumentEntry.
+     * @param documentationCode the code that documents the relationship.
+     * @return this builder.
+     * @since 6.2
+     */
+    public T withRelationship(@NonNull DocumentRelationship relationship,
+                              @NonNull DocumentEntry source,
+                              @NonNull DocumentEntry target,
+                              @NonNull Code documentationCode) {
+        return withDeferredAssociations(set ->
+            List.of(Associations.relationship(relationship, source, target, documentationCode)));
     }
 
     /**
@@ -224,14 +292,24 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
     abstract R doBuild(SubmissionSet submissionSet, List<Folder> folders, List<D> documents,
             List<Association> associations);
 
+    /**
+     * Builds the request. If this builder generates missing values, it assigns them before the
+     * deferred associations are created, and adds the missing SubmissionSet HasMember associations
+     * afterward.
+     *
+     * @return the request.
+     */
     public R build() {
-        var docEntries = documents.stream().map(documentMapper).toList();
+        var docEntries = documents.stream()
+            .map(documentMapper)
+            .toList();
         var submissionSet = submissionSetProvider.apply(docEntries);
         if (autoGenerate) {
             assignIdentifiers(submissionSet, docEntries);
         }
         var allAssociations = new ArrayList<>(associations);
-        deferredAssociations.forEach(factory -> allAssociations.addAll(factory.apply(submissionSet)));
+        deferredAssociations.forEach(factory ->
+            allAssociations.addAll(factory.apply(submissionSet)));
         if (autoGenerate) {
             addMissingHasMemberAssociations(submissionSet, docEntries, allAssociations);
         }
@@ -270,23 +348,27 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
             throw new IllegalStateException("The SubmissionSet patientId cannot be derived, because the "
                     + "submitted objects have different patientIds");
         }
-        return patientIds.stream().findFirst().orElse(null);
+        return patientIds.stream()
+            .findFirst()
+            .orElse(null);
     }
 
     /**
-     * Supportive operation for constructing a submission request (ITI-41 + ITI-42).
-     * The following information will be set if not defined:
-     * SubmissionSet.submissionTime, UniqueId's and EntryUuid's.
+     * Assigns the missing uniqueIds and entryUUIDs of the SubmissionSet, the Folders, and the
+     * DocumentEntries, the missing entryUUIDs of the associations, and the missing submission time
+     * of the SubmissionSet.
      */
     private void assignIdentifiers(SubmissionSet submissionSet, List<DocumentEntry> docEntries) {
-        assignDefault(folders, XDSMetaClass::getUniqueId, XDSMetaClass::assignUniqueId);
-        assignDefault(folders, XDSMetaClass::getEntryUuid, XDSMetaClass::assignEntryUuid);
-        assignDefault(docEntries, XDSMetaClass::getUniqueId, XDSMetaClass::assignUniqueId);
-        assignDefault(docEntries, XDSMetaClass::getEntryUuid, XDSMetaClass::assignEntryUuid);
-        assignDefault(associations, Association::getEntryUuid, Association::assignEntryUuid);
-        assignDefault(submissionSet, XDSMetaClass::getUniqueId, XDSMetaClass::assignUniqueId);
-        assignDefault(submissionSet, XDSMetaClass::getEntryUuid, XDSMetaClass::assignEntryUuid);
-        assignDefault(submissionSet, SubmissionSet::getSubmissionTime, (set) -> set.setSubmissionTime(Timestamp.now()));
+        Stream.<List<? extends XDSMetaClass>>of(folders, docEntries, List.of(submissionSet))
+                .flatMap(List::stream)
+                .filter(metadata -> metadata.getUniqueId() == null)
+                .forEach(XDSMetaClass::assignUniqueId);
+        Stream.<List<? extends RegistryObject>>of(folders, docEntries, associations, List.of(submissionSet))
+                .flatMap(List::stream)
+                .filter(object -> object.getEntryUuid() == null)
+                .forEach(RegistryObject::assignEntryUuid);
+        assignDefault(submissionSet, SubmissionSet::getSubmissionTime, set ->
+            set.setSubmissionTime(Timestamp.now()));
     }
 
     /**
@@ -297,11 +379,11 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
                                                  List<Association> associations) {
         var submissionSetUuid = submissionSet.getEntryUuid();
         associations.addAll(docEntries.stream()
-                .filter(metadata -> !hasHasMemberAssociation(associations, submissionSetUuid, metadata.getEntryUuid()))
+                .filter(metadata -> hasHasNoMemberAssociation(associations, submissionSetUuid, metadata.getEntryUuid()))
                 .map(metadata -> createHasMemberAssociationWithOriginalLabel(submissionSetUuid, metadata.getEntryUuid()))
                 .toList());
         associations.addAll(folders.stream()
-                .filter(metadata -> !hasHasMemberAssociation(associations, submissionSetUuid, metadata.getEntryUuid()))
+                .filter(metadata -> hasHasNoMemberAssociation(associations, submissionSetUuid, metadata.getEntryUuid()))
                 .map(metadata -> createHasMemberAssociation(submissionSetUuid, metadata.getEntryUuid()))
                 .toList());
         // An association that a SubmitAssociation trigger refers to is already anchored in the
@@ -314,7 +396,7 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
                 .filter(assoc -> AssociationType.HAS_MEMBER.equals(assoc.getAssociationType()))
                 .filter(assoc -> !Objects.equals(assoc.getSourceUuid(), submissionSetUuid))
                 .filter(assoc -> !submittedAssociationUuids.contains(assoc.getEntryUuid()))
-                .filter(assoc -> !hasHasMemberAssociation(associations, submissionSetUuid, assoc.getEntryUuid()))
+                .filter(assoc -> hasHasNoMemberAssociation(associations, submissionSetUuid, assoc.getEntryUuid()))
                 .map(assoc -> createHasMemberAssociation(submissionSetUuid, assoc.getEntryUuid()))
                 .toList());
     }
@@ -330,12 +412,12 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
                 submissionSetUuid, entryUuid);
     }
 
-    private static boolean hasHasMemberAssociation(List<Association> associations, String sourceUuid,
-                                                   String targetUuid) {
+    private static boolean hasHasNoMemberAssociation(List<Association> associations, String sourceUuid,
+                                                     String targetUuid) {
         return associations.stream()
-                .anyMatch(assoc -> AssociationType.HAS_MEMBER.equals(assoc.getAssociationType())
-                        && Objects.equals(assoc.getSourceUuid(), sourceUuid)
-                        && Objects.equals(assoc.getTargetUuid(), targetUuid));
+            .noneMatch(assoc -> AssociationType.HAS_MEMBER.equals(assoc.getAssociationType())
+                && Objects.equals(assoc.getSourceUuid(), sourceUuid)
+                && Objects.equals(assoc.getTargetUuid(), targetUuid));
     }
 
     protected static <T> void assignDefault(T objectToCheck, Function<T, Object> nullCheck,
@@ -343,11 +425,6 @@ abstract class AbstractSubmissionRequestBuilder<T extends AbstractSubmissionRequ
         if (nullCheck.apply(objectToCheck) == null) {
             defaultAssignment.accept(objectToCheck);
         }
-    }
-
-    private static <T> void assignDefault(List<T> listToCheck, Function<T, Object> nullCheck,
-            Consumer<T> defaultAssignment) {
-        listToCheck.stream().filter(l -> nullCheck.apply(l) == null).forEach(defaultAssignment);
     }
 
 }

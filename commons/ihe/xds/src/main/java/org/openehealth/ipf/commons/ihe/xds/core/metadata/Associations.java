@@ -181,11 +181,32 @@ public final class Associations {
      * @param target the related DocumentEntry.
      * @return the association.
      */
-    public static Association relationship(@NonNull DocumentRelationship relationship, @NonNull DocumentEntry source,
+    public static Association relationship(@NonNull DocumentRelationship relationship,
+                                           @NonNull DocumentEntry source,
                                            @NonNull DocumentEntry target) {
         return create(relationship.getAssociationType(),
                 entryUuidOf(source, "source DocumentEntry"),
                 entryUuidOf(target, "target DocumentEntry"));
+    }
+
+    /**
+     * Creates a document relationship between two DocumentEntries that are both submitted in the
+     * same submission, or whose target was retrieved from the receiving actor, and documents it
+     * with a code (ITI TF-3: 4.2.2.2).
+     *
+     * @param relationship the kind of relationship.
+     * @param source the new DocumentEntry that is submitted.
+     * @param target the related DocumentEntry.
+     * @param documentationCode the code that documents the relationship (associationDocumentation).
+     * @return the association.
+     */
+    public static Association relationship(@NonNull DocumentRelationship relationship,
+                                           @NonNull DocumentEntry source,
+                                           @NonNull DocumentEntry target,
+                                           @NonNull Code documentationCode) {
+        var association = relationship(relationship, source, target);
+        association.setDocCode(documentationCode);
+        return association;
     }
 
     /**
@@ -219,8 +240,10 @@ public final class Associations {
      *          associations of the existing version to the new version.
      * @return the association.
      */
-    public static Association newVersion(@NonNull SubmissionSet submissionSet, @NonNull DocumentEntry existing,
-                                         @NonNull DocumentEntry update, boolean associationPropagation) {
+    public static Association newVersion(@NonNull SubmissionSet submissionSet,
+                                         @NonNull DocumentEntry existing,
+                                         @NonNull DocumentEntry update,
+                                         boolean associationPropagation) {
         if (existing.getType() != update.getType()) {
             throw new IllegalArgumentException("Both versions of the DocumentEntry must have the same type");
         }
@@ -242,8 +265,10 @@ public final class Associations {
      *          associations of the existing version to the new version.
      * @return the association.
      */
-    public static Association newVersion(@NonNull SubmissionSet submissionSet, @NonNull Folder existing,
-                                         @NonNull Folder update, boolean associationPropagation) {
+    public static Association newVersion(@NonNull SubmissionSet submissionSet,
+                                         @NonNull Folder existing,
+                                         @NonNull Folder update,
+                                         boolean associationPropagation) {
         return newVersionAssociation(submissionSet, existing, update, associationPropagation, "Folder");
     }
 
@@ -275,76 +300,32 @@ public final class Associations {
 
     /**
      * Creates the UpdateAvailabilityStatus association of an Update Document Set [ITI-57]
-     * transaction, which changes the availabilityStatus of an existing DocumentEntry.
+     * transaction, which changes the availabilityStatus of a DocumentEntry, Folder, or association
+     * that is already present in the receiving actor.
      * <p>
-     * The OriginalStatus slot is taken from the availabilityStatus of the existing DocumentEntry.
-     * ITI-57 also requires the DocumentEntry to be the most recent version, which only the
-     * receiving actor can check.
+     * The OriginalStatus slot is taken from the availabilityStatus of the existing object. A
+     * DocumentEntry or Folder must have one. If an association has none, Approved is assumed, as
+     * ITI-57 specifies. ITI-57 also requires a DocumentEntry or Folder to be the most recent
+     * version, which only the receiving actor can check.
+     * <p>
+     * For associations, ITI-57 only allows status changes of document relationships
+     * (ITI TF-3: 4.2.2.2) and of HasMember associations from a Folder. This method rejects all
+     * other association types, and it rejects HasMember associations that carry a
+     * SubmissionSetStatus or PreviousVersion slot, because these come from a SubmissionSet.
+     * Whether the source of any other HasMember association is a Folder can only be checked by the
+     * receiving actor. The availabilityStatus of a SubmissionSet cannot be changed at all.
      *
      * @param submissionSet the SubmissionSet.
-     * @param existing the DocumentEntry, as retrieved from the receiving actor.
-     * @param newStatus the availabilityStatus that the DocumentEntry shall have afterward.
+     * @param existing the DocumentEntry, Folder, or association, as retrieved from the receiving actor.
+     * @param newStatus the availabilityStatus that the object shall have afterward.
      * @return the association.
      */
     public static Association updateAvailabilityStatus(@NonNull SubmissionSet submissionSet,
-                                                       @NonNull DocumentEntry existing,
+                                                       @NonNull RegistryObject existing,
                                                        @NonNull AvailabilityStatus newStatus) {
-        return updateAvailabilityStatus(submissionSet, existing.getEntryUuid(),
-                currentStatusOf(existing, "DocumentEntry"), newStatus);
-    }
-
-    /**
-     * Creates the UpdateAvailabilityStatus association of an Update Document Set [ITI-57]
-     * transaction, which changes the availabilityStatus of an existing Folder.
-     * <p>
-     * The OriginalStatus slot is taken from the availabilityStatus of the existing Folder.
-     * ITI-57 also requires the Folder to be the most recent version, which only the receiving
-     * actor can check.
-     *
-     * @param submissionSet the SubmissionSet.
-     * @param existing the Folder, as retrieved from the receiving actor.
-     * @param newStatus the availabilityStatus that the Folder shall have afterward.
-     * @return the association.
-     */
-    public static Association updateAvailabilityStatus(@NonNull SubmissionSet submissionSet,
-                                                       @NonNull Folder existing,
-                                                       @NonNull AvailabilityStatus newStatus) {
-        return updateAvailabilityStatus(submissionSet, existing.getEntryUuid(),
-                currentStatusOf(existing, "Folder"), newStatus);
-    }
-
-    /**
-     * Creates the UpdateAvailabilityStatus association of an Update Document Set [ITI-57]
-     * transaction, which deprecates or undeprecates an existing association.
-     * <p>
-     * ITI-57 only allows this for document relationships (ITI TF-3: 4.2.2.2) and for HasMember
-     * associations from a Folder. This method rejects all other association types, and it rejects
-     * HasMember associations that carry a SubmissionSetStatus or PreviousVersion slot, because
-     * these come from a SubmissionSet. Whether the source of any other HasMember association is a
-     * Folder can only be checked by the receiving actor.
-     * <p>
-     * The OriginalStatus slot is taken from the availabilityStatus of the existing association.
-     * If the association has no availabilityStatus, Approved is assumed, as ITI-57 specifies.
-     *
-     * @param submissionSet the SubmissionSet.
-     * @param existing the association, as retrieved from the receiving actor.
-     * @param newStatus the availabilityStatus that the association shall have afterward.
-     * @return the association.
-     */
-    public static Association updateAvailabilityStatus(@NonNull SubmissionSet submissionSet,
-                                                       @NonNull Association existing,
-                                                       @NonNull AvailabilityStatus newStatus) {
-        var type = existing.getAssociationType();
-        var isRelationship = DocumentRelationship.of(type).isPresent() || type == AssociationType.IS_SNAPSHOT_OF;
-        var isFolderMembership = type == AssociationType.HAS_MEMBER
-                && existing.getLabel() == null
-                && existing.getPreviousVersion() == null;
-        if (!isRelationship && !isFolderMembership) {
-            throw new IllegalArgumentException("The availabilityStatus can only be changed for document relationships "
-                    + "and Folder HasMember associations, but the association has type " + type);
-        }
-        var originalStatus = Objects.requireNonNullElse(existing.getAvailabilityStatus(), AvailabilityStatus.APPROVED);
-        return updateAvailabilityStatus(submissionSet, existing.getEntryUuid(), originalStatus, newStatus);
+        var objectName = "existing " + existing.getClass().getSimpleName();
+        return updateAvailabilityStatus(submissionSet, entryUuidOf(existing, objectName),
+                originalStatusOf(existing, objectName), newStatus);
     }
 
     /**
@@ -393,11 +374,30 @@ public final class Associations {
         return association;
     }
 
-    private static AvailabilityStatus currentStatusOf(XDSMetaClass existing, String objectName) {
+    private static AvailabilityStatus originalStatusOf(RegistryObject existing, String objectName) {
+        if (existing instanceof SubmissionSet) {
+            throw new IllegalArgumentException("The availabilityStatus of a SubmissionSet cannot be changed");
+        }
+        if (existing instanceof Association association) {
+            requireStatusChangeAllowed(association);
+            return Objects.requireNonNullElse(association.getAvailabilityStatus(), AvailabilityStatus.APPROVED);
+        }
         if (existing.getAvailabilityStatus() == null) {
-            throw new IllegalArgumentException("The existing " + objectName + " has no availabilityStatus");
+            throw new IllegalArgumentException("The " + objectName + " has no availabilityStatus");
         }
         return existing.getAvailabilityStatus();
+    }
+
+    private static void requireStatusChangeAllowed(Association association) {
+        var type = association.getAssociationType();
+        var isRelationship = DocumentRelationship.of(type).isPresent() || type == AssociationType.IS_SNAPSHOT_OF;
+        var isFolderMembership = type == AssociationType.HAS_MEMBER
+                && association.getLabel() == null
+                && association.getPreviousVersion() == null;
+        if (!isRelationship && !isFolderMembership) {
+            throw new IllegalArgumentException("The availabilityStatus can only be changed for document relationships "
+                    + "and Folder HasMember associations, but the association has type " + type);
+        }
     }
 
     private static String previousVersionOf(XDSMetaClass existing, String objectName) {
@@ -413,7 +413,7 @@ public final class Associations {
         return new Association(type, new URN(UUID.randomUUID()).toString(), sourceUuid, targetUuid);
     }
 
-    private static String entryUuidOf(XDSMetaClass object, String objectName) {
+    private static String entryUuidOf(RegistryObject object, String objectName) {
         if (object.getEntryUuid() == null) {
             throw new IllegalArgumentException("The " + objectName + " has no entryUUID");
         }

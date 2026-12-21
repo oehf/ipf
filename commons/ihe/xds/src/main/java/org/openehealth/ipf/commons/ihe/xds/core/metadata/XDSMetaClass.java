@@ -20,8 +20,6 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import org.openehealth.ipf.commons.core.OidGenerator;
-import org.openehealth.ipf.commons.core.URN;
-import org.openehealth.ipf.commons.ihe.xds.core.ExtraMetadataHolder;
 import org.openehealth.ipf.commons.ihe.xds.core.ebxml.EbXMLClassification;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.jaxbadapters.ClassificationList;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.jaxbadapters.ClassificationListAdapter;
@@ -38,7 +36,6 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Common base class of all XDS meta data classes.
@@ -53,7 +50,7 @@ import java.util.UUID;
         "extraMetadata", "extraClassifications"})
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
-abstract public class XDSMetaClass implements Serializable, ExtraMetadataHolder {
+abstract public class XDSMetaClass implements Serializable, RegistryObject {
     @Serial
     private static final long serialVersionUID = -1193012076778493996L;
     
@@ -84,14 +81,6 @@ abstract public class XDSMetaClass implements Serializable, ExtraMetadataHolder 
      */
     public void assignUniqueId() {
         this.uniqueId = OidGenerator.uniqueOid().toString();
-    }
-    
-    /**
-     * Supportive method for a document source to provide a entryUuid
-     * in uuid format.
-     */
-    public void assignEntryUuid() {
-        this.entryUuid = new URN(UUID.randomUUID()).toString();
     }
 
 }

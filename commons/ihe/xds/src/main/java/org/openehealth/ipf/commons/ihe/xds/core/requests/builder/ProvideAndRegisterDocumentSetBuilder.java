@@ -29,6 +29,7 @@ import java.util.function.Consumer;
  */
 public class ProvideAndRegisterDocumentSetBuilder
         extends AbstractSubmissionRequestBuilder<ProvideAndRegisterDocumentSetBuilder, ProvideAndRegisterDocumentSet, Document> {
+
     private String targetHomeCommunityId;
     
     public ProvideAndRegisterDocumentSetBuilder(boolean autoGenerate, SubmissionSet submissionSet) {

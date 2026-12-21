@@ -19,8 +19,6 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
-import org.openehealth.ipf.commons.core.URN;
-import org.openehealth.ipf.commons.ihe.xds.core.ExtraMetadataHolder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.jaxbadapters.StringMap;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.jaxbadapters.StringMapAdapter;
 
@@ -35,7 +33,6 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Represents an XDS association.
@@ -62,7 +59,7 @@ import java.util.UUID;
 @XmlRootElement(name = "association")
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
-public class Association implements Serializable, ExtraMetadataHolder {
+public class Association implements Serializable, RegistryObject {
 
     @Serial
     private static final long serialVersionUID = -4556980177483609469L;
@@ -113,10 +110,6 @@ public class Association implements Serializable, ExtraMetadataHolder {
         this.entryUuid = entryUuid;
         this.sourceUuid = sourceUuid;
         this.targetUuid = targetUuid;
-    }
-    
-    public void assignEntryUuid() {
-        this.entryUuid = new URN(UUID.randomUUID()).toString();
     }
 
 }

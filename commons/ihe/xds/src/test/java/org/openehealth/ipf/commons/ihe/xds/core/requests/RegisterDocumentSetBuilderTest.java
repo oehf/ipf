@@ -7,8 +7,10 @@ import org.openehealth.ipf.commons.ihe.xds.core.SampleData;
 import org.openehealth.ipf.commons.ihe.xds.core.ebxml.ebxml30.EbXMLFactory30;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationLabel;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssociationType;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Code;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentRelationship;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.LocalizedString;
 import org.openehealth.ipf.commons.ihe.xds.core.transform.requests.RegisterDocumentSetTransformer;
 import org.openehealth.ipf.commons.ihe.xds.core.validate.requests.SubmitObjectsRequestValidator;
 
@@ -81,12 +83,13 @@ public class RegisterDocumentSetBuilderTest {
         var folder = SampleData.createFolder(patientID);
         folder.setEntryUuid(null);
         var existingUuid = "urn:uuid:8ace0e1c-7dd9-47a0-9e7d-d673beb052e0";
+        var documentationCode = new Code("code", new LocalizedString("display"), "scheme");
 
         var request = RegisterDocumentSet.supportiveBuilderWith(submissionSet)
                 .withDocument(document)
                 .withFolder(folder)
                 .withFolderMembership(folder, document)
-                .withRelationship(DocumentRelationship.APPEND, document, existingUuid)
+                .withRelationship(DocumentRelationship.APPEND, document, existingUuid, documentationCode)
                 .build();
 
         // SS-DE, SS-FD, FD-DE, SS-HM, and APND
@@ -103,6 +106,7 @@ public class RegisterDocumentSetBuilderTest {
                 .findFirst().orElseThrow();
         assertEquals(document.getEntryUuid(), append.getSourceUuid());
         assertEquals(existingUuid, append.getTargetUuid());
+        assertEquals(documentationCode, append.getDocCode());
         assertEquals(1, request.getAssociations().stream()
                 .filter(assoc -> assoc.getLabel() == AssociationLabel.ORIGINAL)
                 .count());

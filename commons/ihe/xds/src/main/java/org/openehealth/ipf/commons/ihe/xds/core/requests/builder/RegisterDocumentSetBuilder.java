@@ -29,6 +29,7 @@ import java.util.function.Function;
  * Builder for {@link RegisterDocumentSet} objects.
  */
 public class RegisterDocumentSetBuilder extends AbstractSubmissionRequestBuilder<RegisterDocumentSetBuilder, RegisterDocumentSet, DocumentEntry> {
+
     public RegisterDocumentSetBuilder(boolean autoGenerate, SubmissionSet submissionSet) {
         super(autoGenerate, submissionSet, Function.identity());
     }

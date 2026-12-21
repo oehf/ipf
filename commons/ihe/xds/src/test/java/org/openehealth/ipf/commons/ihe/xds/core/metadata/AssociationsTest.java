@@ -17,6 +17,7 @@ package org.openehealth.ipf.commons.ihe.xds.core.metadata;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.xds.core.SampleData;
 
@@ -78,6 +79,17 @@ public class AssociationsTest {
         var code = new Code("code", new LocalizedString("display"), "scheme");
         var association = Associations.relationship(DocumentRelationship.REPLACE, documentEntry, EXISTING_UUID, code);
         assertEquals(AssociationType.REPLACE, association.getAssociationType());
+        assertEquals("document01", association.getSourceUuid());
+        assertEquals(EXISTING_UUID, association.getTargetUuid());
+        assertEquals(code, association.getDocCode());
+    }
+
+    @Test
+    public void relationshipBetweenDocumentEntriesWithDocumentationCode() {
+        var code = new Code("code", new LocalizedString("display"), "scheme");
+        var target = existingDocumentEntry();
+        var association = Associations.relationship(DocumentRelationship.TRANSFORM, documentEntry, target, code);
+        assertEquals(AssociationType.TRANSFORM, association.getAssociationType());
         assertEquals("document01", association.getSourceUuid());
         assertEquals(EXISTING_UUID, association.getTargetUuid());
         assertEquals(code, association.getDocCode());
@@ -236,6 +248,37 @@ public class AssociationsTest {
         var trigger = new Association(AssociationType.SUBMIT_ASSOCIATION, EXISTING_UUID, OTHER_UUID, EXISTING_UUID);
         assertThrows(IllegalArgumentException.class, () -> Associations.updateAvailabilityStatus(
                 submissionSet, trigger, AvailabilityStatus.DEPRECATED));
+    }
+
+    @Test
+    public void updateAvailabilityStatusRequiresEntryUuidOfExistingObject() {
+        var existing = existingDocumentEntry();
+        existing.setEntryUuid(null);
+        assertMissingEntryUuid(() -> Associations.updateAvailabilityStatus(
+                submissionSet, existing, AvailabilityStatus.DEPRECATED));
+
+        folder.setEntryUuid(null);
+        folder.setAvailabilityStatus(AvailabilityStatus.APPROVED);
+        assertMissingEntryUuid(() -> Associations.updateAvailabilityStatus(
+                submissionSet, folder, AvailabilityStatus.DEPRECATED));
+
+        var append = new Association(AssociationType.APPEND, null, OTHER_UUID, EXISTING_UUID);
+        assertMissingEntryUuid(() -> Associations.updateAvailabilityStatus(
+                submissionSet, append, AvailabilityStatus.DEPRECATED));
+    }
+
+    @Test
+    public void updateAvailabilityStatusRejectsSubmissionSets() {
+        var existing = SampleData.createSubmissionSet(new Identifiable("id3", new AssigningAuthority("1.3")));
+        existing.setEntryUuid(EXISTING_UUID);
+        existing.setAvailabilityStatus(AvailabilityStatus.APPROVED);
+        assertThrows(IllegalArgumentException.class, () -> Associations.updateAvailabilityStatus(
+                submissionSet, existing, AvailabilityStatus.DEPRECATED));
+    }
+
+    private static void assertMissingEntryUuid(Executable executable) {
+        var exception = assertThrows(IllegalArgumentException.class, executable);
+        assertTrue(exception.getMessage().endsWith("has no entryUUID"), exception.getMessage());
     }
 
     private static DocumentEntry existingDocumentEntry() {

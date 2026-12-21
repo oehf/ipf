@@ -22,6 +22,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.Associations;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.AvailabilityStatus;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentEntry;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Folder;
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.RegistryObject;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.XDSMetaClass;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet;
@@ -129,49 +130,21 @@ public class UpdateDocumentSetBuilder
     }
 
     /**
-     * Changes the availabilityStatus of an existing DocumentEntry (ITI-57 Update DocumentEntry
-     * availabilityStatus). The current availabilityStatus of the DocumentEntry is sent as the
-     * expected original status.
-     *
-     * @param existing the DocumentEntry, as retrieved from the receiving actor.
-     * @param newStatus the availabilityStatus that the DocumentEntry shall have afterward.
-     * @return this builder.
-     */
-    public UpdateDocumentSetBuilder withAvailabilityStatusChange(@NonNull DocumentEntry existing,
-                                                                 @NonNull AvailabilityStatus newStatus) {
-        statusChangeTargets.add(existing);
-        return withDeferredAssociations(set ->
-                List.of(Associations.updateAvailabilityStatus(set, existing, newStatus)));
-    }
-
-    /**
-     * Changes the availabilityStatus of an existing Folder (ITI-57 Update Folder
-     * availabilityStatus). The current availabilityStatus of the Folder is sent as the expected
+     * Changes the availabilityStatus of a DocumentEntry, Folder, or association that is already
+     * present in the receiving actor (ITI-57 Update DocumentEntry, Folder, or Association
+     * availabilityStatus). The current availabilityStatus of the object is sent as the expected
      * original status.
      *
-     * @param existing the Folder, as retrieved from the receiving actor.
-     * @param newStatus the availabilityStatus that the Folder shall have afterward.
+     * @param existing the DocumentEntry, Folder, or association, as retrieved from the receiving actor.
+     * @param newStatus the availabilityStatus that the object shall have afterward.
      * @return this builder.
+     * @see Associations#updateAvailabilityStatus(SubmissionSet, RegistryObject, AvailabilityStatus)
      */
-    public UpdateDocumentSetBuilder withAvailabilityStatusChange(@NonNull Folder existing,
+    public UpdateDocumentSetBuilder withAvailabilityStatusChange(@NonNull RegistryObject existing,
                                                                  @NonNull AvailabilityStatus newStatus) {
-        statusChangeTargets.add(existing);
-        return withDeferredAssociations(set ->
-                List.of(Associations.updateAvailabilityStatus(set, existing, newStatus)));
-    }
-
-    /**
-     * Deprecates or undeprecates an existing document relationship or Folder HasMember association
-     * (ITI-57 Update Association availabilityStatus). The current availabilityStatus of the
-     * association is sent as the expected original status.
-     *
-     * @param existing the association, as retrieved from the receiving actor.
-     * @param newStatus the availabilityStatus that the association shall have afterward.
-     * @return this builder.
-     * @see Associations#updateAvailabilityStatus(SubmissionSet, Association, AvailabilityStatus)
-     */
-    public UpdateDocumentSetBuilder withAvailabilityStatusChange(@NonNull Association existing,
-                                                                 @NonNull AvailabilityStatus newStatus) {
+        if (existing instanceof XDSMetaClass metadata) {
+            statusChangeTargets.add(metadata);
+        }
         return withDeferredAssociations(set ->
                 List.of(Associations.updateAvailabilityStatus(set, existing, newStatus)));
     }
