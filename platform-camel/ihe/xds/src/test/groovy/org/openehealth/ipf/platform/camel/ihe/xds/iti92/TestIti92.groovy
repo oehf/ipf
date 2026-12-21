@@ -26,9 +26,16 @@ import org.openehealth.ipf.commons.audit.codes.EventOutcomeIndicator
 import org.openehealth.ipf.commons.audit.model.AuditMessage
 import org.openehealth.ipf.commons.ihe.core.atna.event.IHEAuditMessageBuilder
 import org.openehealth.ipf.commons.ihe.xds.core.SampleData
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.AssigningAuthority
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Author
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Code
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.DocumentAvailability
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.LocalizedString
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.Person
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.Version
+import org.openehealth.ipf.commons.ihe.xds.core.metadata.XpnName
+import org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet
 import org.openehealth.ipf.commons.ihe.xds.core.responses.Response
 import org.openehealth.ipf.platform.camel.ihe.ws.AbstractWsEndpoint
 import org.openehealth.ipf.platform.camel.ihe.xds.XdsStandardTestContainer
@@ -54,7 +61,6 @@ class TestIti92 extends XdsStandardTestContainer {
     
     def request
     def docEntry
-    def folder
 
     static void main(args) {
         startServer(new CXFServlet(), CONTEXT_DESCRIPTOR, false, DEMO_APP_PORT)
@@ -67,12 +73,28 @@ class TestIti92 extends XdsStandardTestContainer {
     
     @BeforeEach
     void setUp() {
-        request = SampleData.createRegisterDocumentSet()
-        docEntry = request.documentEntries[0]
-        docEntry.logicalUuid = 'urn:uuid:20744602-ba65-44e9-87ee-a52303a5183e'
-        docEntry.version = new Version('123')
+        def patientId = new Identifiable('id3', new AssigningAuthority('1.3'))
+
+        def existingDocEntry = SampleData.createDocumentEntry(patientId)
+        existingDocEntry.entryUuid = 'urn:uuid:20744602-ba65-44e9-87ee-a52303a5183e'
+        existingDocEntry.logicalUuid = existingDocEntry.entryUuid
+        existingDocEntry.version = new Version('123')
+        docEntry = SampleData.createDocumentEntry(patientId)
+        docEntry.entryUuid = null
         docEntry.documentAvailability = DocumentAvailability.ONLINE
-        request.folders.clear()
+
+        // ITI-92 only updates DocumentEntries, and association propagation must not be disabled.
+        request = RegisterDocumentSet.updateBuilderWith { submissionSet ->
+                    submissionSet.sourceId = '1.2.3'
+                    submissionSet.contentTypeCode = new Code('code1', new LocalizedString('code1'), 'scheme1')
+                    submissionSet.authors << documentAdministrator()
+                    // ITI-92 requires the home community ID of the SubmissionSet.
+                    submissionSet.homeCommunityId = 'urn:oid:1.2.3.4.5.6.2333.23'
+                    // The audit checks expect this uniqueId instead of a generated one.
+                    submissionSet.uniqueId = '1.123'
+                }
+                .withNewVersion(existingDocEntry, docEntry, true)
+                .build()
     }
     
     @Test
@@ -137,6 +159,13 @@ class TestIti92 extends XdsStandardTestContainer {
         checkSubmissionSet(message.participantObjectIdentifications[1])
         checkParticipantObjectDetail(message.participantObjectIdentifications[1].participantObjectDetails[0],
                 IHEAuditMessageBuilder.URN_IHE_ITI_XCA_2010_HOME_COMMUNITY_ID, 'urn:oid:1.2.3.4.5.6.2333.23')
+    }
+
+    static Author documentAdministrator() {
+        def author = new Author()
+        author.authorPerson = new Person(new Identifiable('admin', new AssigningAuthority('1.1')),
+                new XpnName('Admin', null, null, null, null, null))
+        author
     }
 
     def sendIt(endpoint, value, soapHeaders = null) {

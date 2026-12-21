@@ -36,6 +36,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The data required for the Provide and register document set request.
@@ -70,16 +71,38 @@ public class ProvideAndRegisterDocumentSet implements Serializable {
     }
 
     /**
-     * Provide a builder with additional support for generating attributes if not already present.
-     * - SubmissionSet.submissionTime
-     * - UniqueId's
-     * - EntryUuid's
-     * - HasMember associations
-     * 
-     * @return Builder that constructs a ProvideAndRegisterDocumentSet and generate certain attributes.
+     * Provides a builder that generates missing attributes. It assigns the submission time of the
+     * SubmissionSet, the uniqueIds and entryUUIDs of all submitted objects, and the HasMember
+     * associations from the SubmissionSet to the submitted objects.
+     * <p>
+     * <b>Note:</b> {@code build()} writes the generated values into the SubmissionSet that is passed
+     * in. Therefore, the same SubmissionSet must not be used for more than one request, because the
+     * requests would then share the uniqueId of the SubmissionSet. Use
+     * {@link #supportiveBuilderWith(Consumer)} to get a new SubmissionSet for each request.
+     *
+     * @param submissionSet the SubmissionSet of the submission.
+     * @return a builder for a ProvideAndRegisterDocumentSet.
      */
     public static ProvideAndRegisterDocumentSetBuilder supportiveBuilderWith(SubmissionSet submissionSet) {
         return new ProvideAndRegisterDocumentSetBuilder(true, submissionSet);
+    }
+
+    /**
+     * Provides a builder that creates a new SubmissionSet in each call of <code>build()</code>,
+     * instead of modifying a SubmissionSet passed in by the caller.
+     * <p>
+     * The builder pre-populates the SubmissionSet with an entryUUID, a uniqueId, the current
+     * submission time, and the patientId that all submitted DocumentEntries and Folders share.
+     * The customizer then completes it, typically with the sourceId, the contentTypeCode, and
+     * the authors, which only the submitting system knows. Apart from that, the builder behaves
+     * like the one returned by {@link #supportiveBuilderWith(SubmissionSet)}.
+     *
+     * @param submissionSetCustomizer completes the pre-populated SubmissionSet.
+     * @return a builder for a ProvideAndRegisterDocumentSet.
+     * @since 6.2
+     */
+    public static ProvideAndRegisterDocumentSetBuilder supportiveBuilderWith(Consumer<SubmissionSet> submissionSetCustomizer) {
+        return new ProvideAndRegisterDocumentSetBuilder(submissionSetCustomizer);
     }
 
 

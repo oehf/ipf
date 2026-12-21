@@ -19,6 +19,7 @@ package org.openehealth.ipf.commons.ihe.fhir.support.translation;
 import ca.uhn.fhir.context.FhirContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.fhir.support.DefaultNamingSystemServiceImpl;
 import org.openehealth.ipf.commons.ihe.fhir.translation.UriMapper;
 
@@ -42,7 +43,7 @@ abstract class AbstractSystemUriMapperTest {
     @Test
     public void testTranslateOidUrn() {
         var oid = "1.2.3.4.5.6.7.8.9";
-        assertEquals(oid, uriMapper.uriToOid("urn:oid:" + oid).orElse(null));
+        assertEquals(oid, uriMapper.uriToOid(URN.OID_PREFIX + oid).orElse(null));
     }
 
     @Test
@@ -61,7 +62,7 @@ abstract class AbstractSystemUriMapperTest {
     @Test
     public void testTranslateOidToUrnOid() {
         var oid = "1.2.3.5";
-        assertEquals("urn:oid:" + oid, uriMapper.oidToUri(oid));
+        assertEquals(URN.OID_PREFIX + oid, uriMapper.oidToUri(oid));
     }
 
     @Test

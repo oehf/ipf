@@ -79,7 +79,7 @@ public class URNTest {
     @Test
     public void testFromOid() throws GSSException, URISyntaxException {
         var oid = "2.999.2.3.2.43.54";
-        assertEquals(new URN(new Oid(oid)), URN.create("urn:oid:" + oid));
+        assertEquals(new URN(new Oid(oid)), URN.create(URN.OID_PREFIX + oid));
     }
 
     @Test

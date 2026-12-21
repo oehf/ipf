@@ -22,16 +22,30 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.SubmissionSet;
 import org.openehealth.ipf.commons.ihe.xds.core.requests.ProvideAndRegisterDocumentSet;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Builder for {@link ProvideAndRegisterDocumentSet} objects.
  */
 public class ProvideAndRegisterDocumentSetBuilder
         extends AbstractSubmissionRequestBuilder<ProvideAndRegisterDocumentSetBuilder, ProvideAndRegisterDocumentSet, Document> {
+
     private String targetHomeCommunityId;
     
     public ProvideAndRegisterDocumentSetBuilder(boolean autoGenerate, SubmissionSet submissionSet) {
         super(autoGenerate, submissionSet, Document::getDocumentEntry);
+    }
+
+    /**
+     * Creates a builder that creates a new, pre-populated SubmissionSet in each call of
+     * {@link #build()} and lets the customizer complete it.
+     *
+     * @param submissionSetCustomizer completes the SubmissionSet, for example with the sourceId,
+     *          the contentTypeCode, and the authors.
+     * @since 6.2
+     */
+    public ProvideAndRegisterDocumentSetBuilder(Consumer<SubmissionSet> submissionSetCustomizer) {
+        super(submissionSetCustomizer, Document::getDocumentEntry);
     }
     
     public ProvideAndRegisterDocumentSetBuilder withTargetHomeCommunityId(String targetHomeCommunityId) {

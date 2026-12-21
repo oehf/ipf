@@ -54,9 +54,9 @@ public abstract class SampleData {
             var docEntry = createDocumentEntry(patientID);
             var folder = createFolder(patientID);
 
-            var docAssociation = createAssociationDocEntryToSubmissionSet();
-            var folderAssociation = createAssociationFolderToSubmissionSet();
-            var docFolderAssociation = createAssociationDocEntryToFolder();
+            var docAssociation = createAssociationSubmissionSetToDocEntry();
+            var folderAssociation = createAssociationSubmissionSetToFolder();
+            var docFolderAssociation = createAssociationFolderToDocEntry();
 
             response.getSubmissionSets().add(submissionSet);
             response.getDocumentEntries().add(docEntry);
@@ -154,9 +154,10 @@ public abstract class SampleData {
         var docEntry = createDocumentEntry(patientID);
         var folder = createFolder(patientID);
 
-        var docAssociation = createAssociationDocEntryToSubmissionSet();
-        var folderAssociation = createAssociationFolderToSubmissionSet();
-        var docFolderAssociation = createAssociationDocEntryToFolder();
+        var docAssociation = createAssociationSubmissionSetToDocEntry();
+        var folderAssociation = createAssociationSubmissionSetToFolder();
+        var docFolderAssociation = createAssociationFolderToDocEntry();
+        var docFolderSubmissionAssociation = createAssociationSubmissionSetToFolderMembership();
 
         var dataHandler = createDataHandler();
         var doc = new Document(docEntry, dataHandler);
@@ -168,13 +169,27 @@ public abstract class SampleData {
         request.getAssociations().add(docAssociation);
         request.getAssociations().add(folderAssociation);
         request.getAssociations().add(docFolderAssociation);
+        request.getAssociations().add(docFolderSubmissionAssociation);
 
         request.setTargetHomeCommunityId("urn:oid:1.2.3.4.5.6.2333.23");
 
         return request;
     }
 
-    private static Association createAssociationDocEntryToFolder() {
+    /**
+     * Creates the association that records the SubmissionSet in which the DocumentEntry was added
+     * to the Folder. ITI TF-3: 4.2.2.1.3 requires it for every Folder to DocumentEntry association.
+     */
+    private static Association createAssociationSubmissionSetToFolderMembership() {
+        var association = new Association();
+        association.setAssociationType(AssociationType.HAS_MEMBER);
+        association.setSourceUuid("submissionSet01");
+        association.setTargetUuid("docFolderAss");
+        association.setEntryUuid("docFolderSubmissionAss");
+        return association;
+    }
+
+    private static Association createAssociationFolderToDocEntry() {
         var docFolderAssociation = new Association();
         docFolderAssociation.setAssociationType(AssociationType.HAS_MEMBER);
         docFolderAssociation.setSourceUuid("folder01");
@@ -183,24 +198,22 @@ public abstract class SampleData {
         return docFolderAssociation;
     }
 
-    private static Association createAssociationFolderToSubmissionSet() {
+    private static Association createAssociationSubmissionSetToFolder() {
         var folderAssociation = new Association();
         folderAssociation.setAssociationType(AssociationType.HAS_MEMBER);
         folderAssociation.setSourceUuid("submissionSet01");
         folderAssociation.setTargetUuid("folder01");
         folderAssociation.setEntryUuid("folderAss");
-        folderAssociation.setPreviousVersion("110");
         return folderAssociation;
     }
 
-    private static Association createAssociationDocEntryToSubmissionSet() {
+    private static Association createAssociationSubmissionSetToDocEntry() {
         var docAssociation = new Association();
         docAssociation.setAssociationType(AssociationType.HAS_MEMBER);
         docAssociation.setSourceUuid("submissionSet01");
         docAssociation.setTargetUuid("document01");
         docAssociation.setLabel(AssociationLabel.ORIGINAL);
         docAssociation.setEntryUuid("docAss");
-        docAssociation.setPreviousVersion("111");
         return docAssociation;
     }
 
@@ -329,9 +342,10 @@ public abstract class SampleData {
         var docEntry = createDocumentEntry(patientID);
         var folder = createFolder(patientID);
 
-        var docAssociation = createAssociationDocEntryToSubmissionSet();
-        var folderAssociation = createAssociationFolderToSubmissionSet();
-        var docFolderAssociation = createAssociationDocEntryToFolder();
+        var docAssociation = createAssociationSubmissionSetToDocEntry();
+        var folderAssociation = createAssociationSubmissionSetToFolder();
+        var docFolderAssociation = createAssociationFolderToDocEntry();
+        var docFolderSubmissionAssociation = createAssociationSubmissionSetToFolderMembership();
 
         var request = new RegisterDocumentSet();
         request.setSubmissionSet(submissionSet);
@@ -340,6 +354,7 @@ public abstract class SampleData {
         request.getAssociations().add(docAssociation);
         request.getAssociations().add(folderAssociation);
         request.getAssociations().add(docFolderAssociation);
+        request.getAssociations().add(docFolderSubmissionAssociation);
 
         return request;
     }

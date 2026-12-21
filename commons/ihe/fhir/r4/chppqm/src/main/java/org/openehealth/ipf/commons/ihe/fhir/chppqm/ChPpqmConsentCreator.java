@@ -21,6 +21,7 @@ import lombok.experimental.UtilityClass;
 import org.hl7.fhir.r4.model.*;
 import org.hl7.fhir.r4.model.codesystems.ConsentScope;
 import org.hl7.fhir.r4.model.codesystems.V3ActCode;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.fhir.Constants;
 import org.openehealth.ipf.commons.ihe.xacml20.model.EprConstants.CodingSystemIds;
 import org.openehealth.ipf.commons.ihe.xacml20.model.PurposeOfUse;
@@ -66,7 +67,7 @@ public class ChPpqmConsentCreator {
                         V3ActCode.INFA.toCode(),
                         V3ActCode.INFA.getDisplay())))
                 .setPatient(new Reference().setIdentifier(new Identifier()
-                        .setSystem("urn:oid:" + CodingSystemIds.SWISS_PATIENT_ID)
+                        .setSystem(URN.OID_PREFIX + CodingSystemIds.SWISS_PATIENT_ID)
                         .setValue(eprSpid)))
                 .setPolicyRule(new CodeableConcept(new Coding()
                         .setSystem(Constants.URN_IETF_RFC_3986)
@@ -76,7 +77,7 @@ public class ChPpqmConsentCreator {
                         .addActor(actor)
                         .setPurpose(purposesOfUse.stream()
                                 .map(pou -> new Coding(
-                                        "urn:oid:" + pou.getCode().getCodeSystem(),
+                                        URN.OID_PREFIX + pou.getCode().getCodeSystem(),
                                         pou.getCode().getCode(),
                                         pou.getCode().getDisplayName()))
                                 .collect(Collectors.toList())));
@@ -102,7 +103,7 @@ public class ChPpqmConsentCreator {
     private static Consent.provisionActorComponent createActor(SubjectRole role) {
         return new Consent.provisionActorComponent()
                 .setRole(new CodeableConcept(new Coding()
-                        .setSystem("urn:oid:" + role.getCode().getCodeSystem())
+                        .setSystem(URN.OID_PREFIX + role.getCode().getCodeSystem())
                         .setCode(role.getCode().getCode())
                         .setDisplay(role.getCode().getDisplayName())));
     }
@@ -129,7 +130,7 @@ public class ChPpqmConsentCreator {
     }
 
     public static String createUuid() {
-        return "urn:uuid:" + UUID.randomUUID();
+        return URN.UUID_PREFIX + UUID.randomUUID();
     }
 
     // template 201 -- full access for the patient
@@ -139,7 +140,7 @@ public class ChPpqmConsentCreator {
                 "201",
                 eprSpid,
                 "urn:e-health-suisse:2015:policies:access-level:full",
-                createInstanceActor(SubjectRole.PATIENT, "urn:e-health-suisse:2015:epr-spid", eprSpid, "urn:oid:" + CodingSystemIds.SWISS_PATIENT_ID),
+                createInstanceActor(SubjectRole.PATIENT, "urn:e-health-suisse:2015:epr-spid", eprSpid, URN.OID_PREFIX + CodingSystemIds.SWISS_PATIENT_ID),
                 null,
                 null,
                 Collections.emptyList());

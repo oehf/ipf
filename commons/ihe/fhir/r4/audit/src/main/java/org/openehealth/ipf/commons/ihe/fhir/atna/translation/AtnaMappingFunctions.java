@@ -15,6 +15,7 @@
  */
 package org.openehealth.ipf.commons.ihe.fhir.atna.translation;
 
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.map.MappingFunctionProvider;
 import org.openehealth.ipf.commons.map.MappingFunctionRegistry;
 
@@ -48,7 +49,7 @@ public class AtnaMappingFunctions implements MappingFunctionProvider {
     public static String oidUri(String codeSystemName) {
         return codeSystemName != null && !codeSystemName.isEmpty()
                 && Character.isDigit(codeSystemName.charAt(0))
-                ? "urn:oid:" + codeSystemName
+                ? URN.OID_PREFIX + codeSystemName
                 : codeSystemName;
     }
 }

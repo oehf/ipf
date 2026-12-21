@@ -18,6 +18,7 @@ package org.openehealth.ipf.commons.ihe.fhir.pixpdq.model;
 import ca.uhn.fhir.model.api.annotation.ResourceDef;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.ihe.fhir.pixpdq.PdqmProfile;
 
 import java.util.Collections;
@@ -110,7 +111,7 @@ public class QueryPatientResourceResponseMessage extends Bundle {
             entry.setFullUrl(patientId);
         } else {
             // Otherwise create a URN from it
-            entry.setFullUrl("urn:uuid:" + patient.getIdElement().getIdPart());
+            entry.setFullUrl(URN.UUID_PREFIX + patient.getIdElement().getIdPart());
         }
         entry.getSearch().setMode(Bundle.SearchEntryMode.MATCH);
         // Update total count

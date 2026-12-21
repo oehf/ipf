@@ -54,7 +54,7 @@ public abstract class ProvideAndRegisterDocumentSetTransformerTestBase implement
         assertEquals(2, ebXML.getRegistryPackages().size());
 
         var associations = ebXML.getAssociations();
-        assertEquals(3, associations.size());
+        assertEquals(4, associations.size());
         assertEquals(AssociationType.HAS_MEMBER, associations.get(0).getAssociationType());
         assertEquals("submissionSet01", associations.get(0).getSource());
         assertEquals("document01", associations.get(0).getTarget());
@@ -66,6 +66,10 @@ public abstract class ProvideAndRegisterDocumentSetTransformerTestBase implement
         assertEquals(AssociationType.HAS_MEMBER, associations.get(2).getAssociationType());
         assertEquals("folder01", associations.get(2).getSource());
         assertEquals("document01", associations.get(2).getTarget());
+
+        assertEquals(AssociationType.HAS_MEMBER, associations.get(3).getAssociationType());
+        assertEquals("submissionSet01", associations.get(3).getSource());
+        assertEquals("docFolderAss", associations.get(3).getTarget());
 
         var docEntries = ebXML.getExtrinsicObjects(DocumentEntryType.STABLE_OR_ON_DEMAND);
         assertEquals(1, docEntries.size());

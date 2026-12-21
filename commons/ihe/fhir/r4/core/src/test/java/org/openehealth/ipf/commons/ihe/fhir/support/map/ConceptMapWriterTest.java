@@ -17,6 +17,7 @@ package org.openehealth.ipf.commons.ihe.fhir.support.map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.openehealth.ipf.commons.core.URN;
 import org.openehealth.ipf.commons.map.CompositeMapping;
 import org.openehealth.ipf.commons.map.Equivalence;
 import org.openehealth.ipf.commons.map.Mapping;
@@ -50,7 +51,7 @@ public class ConceptMapWriterTest {
     private static final String GENDER = "hl7v2fhir-patient-administrativeGender";
 
     private static final Function<String, String> OID_URI = key -> key != null && !key.isEmpty()
-            && Character.isDigit(key.charAt(0)) ? "urn:oid:" + key : key;
+            && Character.isDigit(key.charAt(0)) ? URN.OID_PREFIX + key : key;
 
     private static Mappings.Builder builder() {
         return Mappings.builder().function("oidUri", OID_URI);

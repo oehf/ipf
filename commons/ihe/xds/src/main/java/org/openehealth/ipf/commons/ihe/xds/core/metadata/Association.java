@@ -19,8 +19,6 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
-import org.openehealth.ipf.commons.core.URN;
-import org.openehealth.ipf.commons.ihe.xds.core.ExtraMetadataHolder;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.jaxbadapters.StringMap;
 import org.openehealth.ipf.commons.ihe.xds.core.metadata.jaxbadapters.StringMapAdapter;
 
@@ -35,12 +33,22 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Represents an XDS association.
  * <p>
  * All members of this class are allowed to be <code>null</code>.
+ * <p>
+ * This class is a plain data holder that can represent any association, including associations
+ * received from other systems that do not follow the specification. It refers to its source and
+ * target by entryUUID, and it does not check that the association type, the direction, and the
+ * slots fit the objects it connects. Therefore, avoid creating associations with the constructors
+ * of this class. Instead, use the builder methods of the request builders, such as
+ * {@link org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet#supportiveBuilderWith(SubmissionSet)}
+ * or {@link org.openehealth.ipf.commons.ihe.xds.core.requests.RegisterDocumentSet#updateBuilderWith(SubmissionSet)},
+ * or the factory methods of {@link Associations}. They create associations as defined in
+ * ITI TF-3: 4.2.2 and in the Update Document Set [ITI-57] transaction.
+ *
  * @author Jens Riemschneider
  */
 @XmlAccessorType(XmlAccessType.FIELD)
@@ -51,7 +59,7 @@ import java.util.UUID;
 @XmlRootElement(name = "association")
 @EqualsAndHashCode(doNotUseGetters = true)
 @ToString(doNotUseGetters = true)
-public class Association implements Serializable, ExtraMetadataHolder {
+public class Association implements Serializable, RegistryObject {
 
     @Serial
     private static final long serialVersionUID = -4556980177483609469L;
@@ -102,10 +110,6 @@ public class Association implements Serializable, ExtraMetadataHolder {
         this.entryUuid = entryUuid;
         this.sourceUuid = sourceUuid;
         this.targetUuid = targetUuid;
-    }
-    
-    public void assignEntryUuid() {
-        this.entryUuid = new URN(UUID.randomUUID()).toString();
     }
 
 }
