@@ -67,7 +67,7 @@ abstract public class HeaderUtils {
      * @param messageContext         Web Service message context.
      * @param key                    key under which the headers reside in the message context.
      * @param useInputMessage        whether input message should the used.
-     * @param needCreateWhenNotExist whether the headers' map should be created when it does
+     * @param createWhenNotExist     whether the headers' map should be created when it does
      *                               not exist.
      * @param defaultValueFactory    factory for producing default values.
      * @return either the map of HTTP headers as found in the message context,
@@ -79,16 +79,28 @@ abstract public class HeaderUtils {
         Map<String, Object> messageContext,
         String key,
         boolean useInputMessage,
-        boolean needCreateWhenNotExist,
+        boolean createWhenNotExist,
         Supplier<T> defaultValueFactory)
     {
-        var wrappedContext = (WrappedMessageContext) messageContext;
-        var headersContainer = useInputMessage
-            ? wrappedContext.getWrappedMap()
-            : wrappedContext.getWrappedMessage().getExchange().getOutMessage();
+        org.apache.cxf.message.Message headersContainer;
+        var inputMessage = ((WrappedMessageContext) messageContext).getWrappedMessage();
+        var exchange = inputMessage.getExchange();
+        if (useInputMessage) {
+            headersContainer = inputMessage;
+        } else if (exchange.isOneWay()) {
+            return null;
+        } else {
+            if (exchange.getOutMessage() == null) {
+                if (!createWhenNotExist) {
+                    return null;
+                }
+                exchange.setOutMessage(exchange.getEndpoint().getBinding().createMessage());
+            }
+            headersContainer = exchange.getOutMessage();
+        }
 
         var headers = (T) headersContainer.get(key);
-        if (headers == null && needCreateWhenNotExist && defaultValueFactory != null) {
+        if (headers == null && createWhenNotExist && defaultValueFactory != null) {
             headers = defaultValueFactory.get();
             headersContainer.put(key, headers);
         }
