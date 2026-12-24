@@ -82,14 +82,18 @@ abstract public class HeaderUtils {
         boolean createWhenNotExist,
         Supplier<T> defaultValueFactory)
     {
-        org.apache.cxf.message.Message headersContainer;
-        var inputMessage = ((WrappedMessageContext) messageContext).getWrappedMessage();
-        var exchange = inputMessage.getExchange();
+        Map<String, Object> headersContainer;
         if (useInputMessage) {
-            headersContainer = inputMessage;
-        } else if (exchange.isOneWay()) {
-            return null;
+            headersContainer = ((WrappedMessageContext) messageContext).getWrappedMap();
         } else {
+            var wrappedMessage = ((WrappedMessageContext) messageContext).getWrappedMessage();
+            if (wrappedMessage == null) {
+                return null;
+            }
+            var exchange = wrappedMessage.getExchange();
+            if (exchange.isOneWay()) {
+                return null;
+            }
             if (exchange.getOutMessage() == null) {
                 if (!createWhenNotExist) {
                     return null;
