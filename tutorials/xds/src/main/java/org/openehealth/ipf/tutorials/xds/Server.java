@@ -36,7 +36,7 @@ public final class Server {
 
     /**
      * Holds the server's key and certificate, and also serves as the trust store of the repository when it
-     * forwards to the registry over TLS -- this tutorial is both, so it has to trust itself. Its
+     * forwards to the registry over TLS. This tutorial is both, so it has to trust itself. Its
      * certificate is issued for {@code localhost}. Published to context.xml as {@code xds.keystore}.
      */
     private static final String KEYSTORE = "keystore";

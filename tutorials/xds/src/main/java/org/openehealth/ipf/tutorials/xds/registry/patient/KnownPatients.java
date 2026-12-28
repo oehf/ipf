@@ -22,7 +22,7 @@ import org.openehealth.ipf.commons.ihe.xds.core.metadata.Identifiable;
  * <p>
  * An XDS registry accepts submissions only for patients it knows, and rejects any other with
  * {@code XDSUnknownPatientId}. It learns them from a Patient Identity Source, through a patient identity
- * feed -- ITI-8 (HL7v2) or ITI-44 (HL7v3) -- which this tutorial does not implement. A registry that
+ * feed such as ITI-8 (HL7v2) or ITI-44 (HL7v3), which this tutorial does not implement. A registry that
  * keeps the patients it was fed and answers from them here.
  *
  * @author Christian Ohr

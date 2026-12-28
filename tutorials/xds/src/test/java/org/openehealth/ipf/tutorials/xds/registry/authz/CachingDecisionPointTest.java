@@ -54,7 +54,7 @@ class CachingDecisionPointTest {
 
     /**
      * Without a cache, page <i>k</i> decides everything pages 0…<i>k</i>-1 already decided. With one, the
-     * prefix is still scanned but each entry is decided once across the whole sequence -- so the sequence
+     * prefix is still scanned but each entry is decided once across the whole sequence. So the sequence
      * costs what its deepest page costs, instead of the sum of all of them.
      */
     @Test
@@ -65,11 +65,11 @@ class CachingDecisionPointTest {
         var cache = cache();
         var cached = walk(pager(cache));
 
-        // the same four pages either way -- a cache that changes an answer is a bug, not an optimization
+        // The same four pages either way. A cache that changes an answer is a bug, not an optimization.
         assertEquals(uncached.entries(), cached.entries());
 
-        // four pages of twenty cost 419 decisions when each one re-decides its prefix, and 119 when they
-        // do not -- the sequence then costs what its deepest page costs instead of the sum of them all
+        // Four pages of twenty cost 419 decisions when each one re-decides its prefix, and 119 when they
+        // do not. The sequence then costs what its deepest page costs instead of the sum of them all.
         assertEquals(419, uncached.decisions());
         assertEquals(119, cached.decisions());
         assertEquals(119, cache.getMisses());
@@ -78,8 +78,8 @@ class CachingDecisionPointTest {
 
     /**
      * The counts above are the proof; this is the demonstration. A decision point that takes a millisecond
-     * per entry -- a modest figure for a call out of process with a policy set to evaluate -- turns the
-     * three hundred saved decisions into wall clock.
+     * per entry turns the three hundred saved decisions into wall clock time. A millisecond is a modest
+     * figure for a call out of process with a policy set to evaluate.
      */
     @Test
     void theSavedDecisionsAreSavedTime() {
@@ -94,7 +94,7 @@ class CachingDecisionPointTest {
 
     /**
      * A consent change invalidates what was cached, and the next page pays for its prefix again. The
-     * newer decision is the correct one, which is the point of the epoch -- a cache that outlived a
+     * newer decision is the correct one, which is the point of the epoch. A cache that outlived a
      * revocation would keep disclosing.
      */
     @Test

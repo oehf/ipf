@@ -134,9 +134,9 @@ public class RepositoryService {
 
     /**
      * Answers a Retrieve Document Set. Each requested document is answered on its own (ITI TF-2: 3.43.4.2.3):
-     * a document this repository has is returned, and any other is reported as an error in the response
-     * -- {@code XDSUnknownRepositoryId} if the request names another repository,
-     * {@code XDSDocumentUniqueIdError} if this repository does not have it. The response is a success if
+     * a document this repository has is returned, and any other is reported as an error in the response.
+     * The error is {@code XDSUnknownRepositoryId} if the request names another repository, and
+     * {@code XDSDocumentUniqueIdError} if this repository does not have the document. The response is a success if
      * every document was found, a partial success if some were, and a failure if none was.
      */
     public RetrievedDocumentSet retrieve(RetrieveDocumentSet request) {

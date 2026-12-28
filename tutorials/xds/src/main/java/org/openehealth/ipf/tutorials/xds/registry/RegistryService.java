@@ -71,8 +71,8 @@ import static org.openehealth.ipf.tutorials.xds.registry.search.SearchResult.FOR
  * <p>
  * Nothing is written until the whole submission was found valid, so a failure on the way leaves the
  * registry as it was, and a query never sees half a submission. Entries already registered that a
- * submission changes -- a document it replaces, a folder it adds to -- are changed by the store when it
- * writes the {@link SubmissionContext#getUpdate() update}, never in place here.
+ * submission changes, such as a document it replaces or a folder it adds to, are changed by the store when
+ * it writes the {@link SubmissionContext#getUpdate() update}, never in place here.
  *
  * @author Jens Riemschneider
  * @author Christian Ohr
@@ -99,9 +99,10 @@ public class RegistryService {
     /**
      * Registers the metadata of a submission.
      * <p>
-     * A submission repeated identically -- its submission set registered for the same patient, and each of
-     * its folders and document entries registered identically -- is accepted and changes nothing, so that a
-     * client may safely send a submission again whose response it did not receive.
+     * A submission repeated identically is accepted and changes nothing, so that a client may safely send a
+     * submission again whose response it did not receive. It is identical if its submission set is
+     * registered for the same patient, and each of its folders, document entries and associations is
+     * registered identically.
      * <p>
      * The checks read the store one search at a time, and the store writes the update without checking it
      * again. Two submissions registered at the same time may therefore both pass the checks, for example
@@ -154,8 +155,8 @@ public class RegistryService {
             prepareNewEntry(submission.getSubmissionSet());
             submission.getAssociations().forEach(this::prepareAssociation);
 
-            // Then what the associations imply, now that every entry of the submission can be found -- a
-            // replacement may concern an addendum or a folder of the same submission
+            // Then what the associations imply, now that every entry of the submission can be found. A
+            // replacement may concern an addendum or a folder of the same submission.
             submission.getAssociations().forEach(this::applyAssociation);
 
             metadataStore.register(submission.getUpdate());

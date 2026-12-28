@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 /**
  * The ordering and paging extension of ITI-18. ITI-18 defines neither, so the registry of this tutorial
  * serves them as a bilaterally agreed extension: the order arrives in the $XDSSortOrder slot, the window
- * in the ebRS pagination attributes, and the registry reports back what it applied -- without that a
+ * in the ebRS pagination attributes, and the registry reports back what it applied. Without that, a
  * consumer could not tell an applied order from an ignored one.
  *
  * @author Christian Ohr
@@ -77,7 +77,7 @@ class SortingAndPagingTest extends XdsServerTestBase {
     }
 
     /**
-     * A document entry order names no folder attribute, so the folders are left as they are -- and the
+     * A document entry order names no folder attribute, so the folders are left as they are, and the
      * registry must not claim to have honored anything.
      */
     @Test
@@ -134,7 +134,7 @@ class SortingAndPagingTest extends XdsServerTestBase {
         assertEquals(Status.FAILURE, findDocumentsResponse(patientId, ascendingByUniqueId(), 3, 2).getStatus());
         assertEquals(Status.FAILURE, findDocumentsResponse(patientId, ascendingByUniqueId(), 1000, 2).getStatus());
 
-        // the last page is still fine -- one entry left at offset 2 of three
+        // The last page is still fine, with one entry left at offset 2 of three.
         var lastPage = findDocumentsResponse(patientId, ascendingByUniqueId(), 2, 2);
         assertEquals(Status.SUCCESS, lastPage.getStatus(), lastPage.toString());
         assertEquals(List.of("3.3.3"), documentUniqueIds(lastPage));
@@ -142,8 +142,7 @@ class SortingAndPagingTest extends XdsServerTestBase {
 
     /**
      * maxResults comes from the consumer and may be anything up to Integer.MAX_VALUE, which as a window
-     * means "everything from startIndex on" -- and must not overflow where the end of the window is
-     * computed.
+     * means "everything from startIndex on". It must not overflow where the end of the window is computed.
      */
     @Test
     void aHugeWindowReturnsTheRest() {
@@ -168,7 +167,7 @@ class SortingAndPagingTest extends XdsServerTestBase {
     }
 
     /**
-     * Folders are searched for, ordered and paged like documents are -- the window applies to whichever
+     * Folders are searched for, ordered and paged like documents are. The window applies to whichever
      * kind the query asked about, not to document entries by default.
      */
     @Test

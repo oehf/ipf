@@ -39,8 +39,8 @@ import java.util.stream.Stream;
  * So the {@code RegistryService} searches this view instead. It answers as the registry will look once the
  * submission is registered:
  * <ul>
- *     <li>the registered entries, with the changes the submission makes to them -- a document it deprecates
- *     is found deprecated -- and</li>
+ *     <li>the registered entries, with the changes the submission makes to them, so that a document it
+ *     deprecates is found deprecated, and</li>
  *     <li>the entries the submission adds.</li>
  * </ul>
  * Nothing is written through the view. A change to a registered entry goes into the submission's

@@ -54,16 +54,16 @@ import java.util.List;
  * In a registry backed by a database the stream is a keyset cursor and its order is the {@code ORDER BY}
  * built from the requested {@link org.openehealth.ipf.commons.ihe.xds.core.requests.query.SortOrder};
  * here it is an iterator over the already sorted match set, because this tutorial keeps everything in
- * memory. What the two have in common is the expensive part -- one decision per XDS entry -- and that is
+ * memory. What the two have in common is the expensive part, one decision per XDS entry, and that is
  * what this class economizes. Sorting before deciding is not the same as the projection to object
  * references, which must happen <em>after</em> enforcement: an {@code ObjectRef} response carries entry
  * UUIDs and nothing the policy could read.
  * <p>
  * What is deliberately not demonstrated here: keyset chunking, because there is no I/O to save, and
  * resume tokens instead of a skipped prefix, because that changes the bilateral agreement. With
- * {@code startIndex} paging, page <i>k</i> costs {@code (k+1) * maxResults / p} decisions -- the price of
- * finding the start of the window at all -- of which {@link CachingDecisionPoint} removes the repetition,
- * though not the scan.
+ * {@code startIndex} paging, page <i>k</i> costs {@code (k+1) * maxResults / p} decisions. That is the price
+ * of finding the start of the window at all. {@link CachingDecisionPoint} removes the repetition of these
+ * decisions, though not the scan.
  *
  * @author Christian Ohr
  * @see AuthorizationDecisionPoint
@@ -96,8 +96,8 @@ public class AuthorizedPager {
     private AuthorizationDecisionPoint decisionPoint;
 
     /**
-     * Largest block the pass rate estimate may ask for -- a cap on the estimate alone, not on the block:
-     * a rung of {@link #prefetchThresholds} that reaches further still applies in full. See
+     * Largest block the pass rate estimate may ask for. It caps the estimate alone, not the block, so a
+     * rung of {@link #prefetchThresholds} that reaches further still applies in full. See
      * {@link #blockSize} for how the two combine.
      */
     private int maxBlockSize = 200;
@@ -107,7 +107,7 @@ public class AuthorizedPager {
 
     /**
      * How far ahead to decide when a round leaves the window unfilled, as ascending cumulative counts of
-     * entries decided -- the shape of HAPI FHIR's {@code search-prefetch-thresholds}. Each rung is a
+     * entries decided, in the shape of HAPI FHIR's {@code search-prefetch-thresholds}. Each rung is a
      * floor under the block size, so it overrides both the estimate and {@link #maxBlockSize}.
      * <p>
      * A rung below what this request needs to scan ({@code startIndex + maxResults}) is raised to it, so
@@ -118,8 +118,8 @@ public class AuthorizedPager {
 
     /**
      * @param requestor  whoever the query arrived on behalf of
-     * @param stream     the match set, in the requested order, all of one kind -- document entries,
-     *                   folders or submission sets, whichever the query searched for
+     * @param stream     the match set, in the requested order, all of one kind. These are document
+     *                   entries, folders or submission sets, whichever the query searched for.
      * @param startIndex how many permitted entries to skip; zero or less means "from the beginning"
      * @param maxResults window size, or null for "everything from startIndex on". Zero is not a window
      *                   to fill and is answered by the caller, which alone can decide whether counting
@@ -138,7 +138,7 @@ public class AuthorizedPager {
 
         while ((maxResults == null || collected.size() < maxResults) && stream.hasNext()) {
             // What still has to be found: the unskipped part of the prefix plus the unfilled window.
-            // Both cost decisions, so both belong in the estimate -- sizing on the window alone makes
+            // Both cost decisions, so both belong in the estimate. Sizing on the window alone makes
             // every page but the first take needless round trips.
             var remaining = maxResults != null
                     ? saturatedAdd(startIndex - skipped, maxResults - collected.size())
@@ -162,12 +162,12 @@ public class AuthorizedPager {
     }
 
     /**
-     * {@code max(min(ceil(remaining / p), maxBlockSize), nextRung - decided)} -- the estimate proposes,
-     * the ladder insists, and only the estimate is capped.
+     * Computes {@code max(min(ceil(remaining / p), maxBlockSize), nextRung - decided)}. The estimate
+     * proposes, the ladder insists, and only the estimate is capped.
      * <p>
-     * The pass rate starts at one, so a registry that permits everything -- the default of this tutorial
-     * -- fills a window in a single call with no overshoot at all, and converges within a block or two
-     * otherwise. The ladder is what carries the loop when that estimate is fooled: it does not react to
+     * The pass rate starts at one. So a registry that permits everything, which is the default of this
+     * tutorial, fills a window in a single call with no overshoot at all. Otherwise it converges within a
+     * block or two. The ladder is what carries the loop when that estimate is fooled: it does not react to
      * the pass rate at all, it just reaches further every time the window comes up short.
      */
     private int blockSize(int remaining, int decided, int permits, int window) {
@@ -182,8 +182,8 @@ public class AuthorizedPager {
 
     /**
      * How much further the next threshold reaches. The thresholds are cumulative, so the first one that
-     * lies beyond what has already been decided is the one still to be reached; the ones behind are spent
-     * -- which is what makes each failed round grab more than the last.
+     * lies beyond what has already been decided is the one still to be reached. The ones behind are spent,
+     * which is what makes each failed round grab more than the last.
      *
      * @return the number of entries to the next threshold, {@link #UNBOUNDED} for "the rest of the
      *         stream", or 0 once the ladder is spent, leaving the estimate to carry on alone
@@ -197,7 +197,7 @@ public class AuthorizedPager {
     }
 
     /**
-     * Adds two non-negative counts, giving {@link Integer#MAX_VALUE} where the sum does not fit -- the
+     * Adds two non-negative counts, giving {@link Integer#MAX_VALUE} where the sum does not fit. The
      * window bounds come from the consumer, and {@code maxResults} may well be {@code Integer.MAX_VALUE}.
      */
     private static int saturatedAdd(int a, int b) {

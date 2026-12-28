@@ -71,8 +71,8 @@ class AuthorizedPagerTest {
 
     /**
      * The prefix counts towards it. {@code startIndex} is an index into the authorized set, so reaching
-     * the window means deciding everything before it as well -- which is the cost the design note's
-     * resume token would remove.
+     * the window means deciding everything before it as well. Resume tokens instead of a skipped prefix
+     * would remove that cost, as {@link AuthorizedPager} explains.
      */
     @Test
     void theFirstPrefetchCoversTheSkippedPrefix() {
@@ -85,7 +85,7 @@ class AuthorizedPagerTest {
 
     /**
      * A run of denied documents is what the ladder is for. The pass rate estimate keeps proposing a block
-     * barely bigger than what is missing -- and is capped besides -- so without the escalation the loop
+     * barely bigger than what is missing, and that block is capped besides. Without the escalation the loop
      * would crawl through the run in small steps. Each round that fails to fill the window reaches the
      * next threshold instead, and the last one takes everything that is left.
      */
@@ -98,8 +98,8 @@ class AuthorizedPagerTest {
 
         var page = pager.fill("anyone", entries(300), 0, 20);
 
-        // the window, then to 50, then to 200, then the rest -- four calls for a run the estimate would
-        // have taken a dozen to walk through
+        // The rounds reach the window, then 50, then 200, then the rest. That makes four calls for a run
+        // the estimate would have taken a dozen to walk through.
         assertEquals(List.of(20, 30, 150, 100), decisionPoint.blockSizes);
         assertEquals(20, page.getEntries().size());
         assertEquals(300, page.getDecided());
@@ -155,8 +155,8 @@ class AuthorizedPagerTest {
     }
 
     /**
-     * An unbounded fill has no window to stop at and decides everything -- the shape enforcement takes
-     * where no page bounds the work, such as a Get... query.
+     * An unbounded fill has no window to stop at and decides everything. This is the shape enforcement
+     * takes where no page bounds the work, such as a Get... query.
      */
     @Test
     void anUnboundedFillDecidesEverything() {

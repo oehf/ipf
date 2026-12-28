@@ -29,12 +29,12 @@ import static org.openehealth.ipf.commons.ihe.xds.core.requests.query.SortOrderC
  * The result sorter serves the ordering half of the ordering and paging extension of ITI-18. The requested
  * order arrives in the {@code $XDSSortOrder} slot of the stored query.
  * <p>
- * ITI-18 does not define it, so a registry is free to ignore it -- which is precisely why this reports
+ * ITI-18 does not define it, so a registry is free to ignore it. That is precisely why this sorter reports
  * back what it did. Without {@code honoredSortOrder} a consumer cannot tell an applied order from an
  * ignored one, and would have to assume the worst and sort again itself.
  * <p>
  * Document entries, folders and submission sets are each ordered by their own comparator, because the
- * attribute names differ by object type -- the same concept is {@code $XDSDocumentEntryUniqueId} for a
+ * attribute names differ by object type. The same concept is {@code $XDSDocumentEntryUniqueId} for a
  * document entry and {@code $XDSFolderUniqueId} for a folder. Associations carry no orderable metadata
  * and are left alone.
  *
@@ -51,7 +51,8 @@ public final class ResultSorter {
      * Orders the results of the response in place, as the stored query of the request asks for, and
      * reports the order back as honored if it ordered anything.
      * <p>
-     * Ordering has to come before paging -- a window into an undefined order can repeat and skip entries.
+     * Ordering has to come before paging, because a window into an undefined order can repeat and skip
+     * entries.
      */
     public static void sort(QueryContext context) {
         var response = context.getResp();

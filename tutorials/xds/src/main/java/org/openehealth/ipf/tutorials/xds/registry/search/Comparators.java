@@ -126,8 +126,8 @@ final class Comparators {
     /**
      * Matches author person query values against the authors of an entry. Per ITI TF-2: 3.18.4.1.2.3.7.1,
      * a value is a pattern compatible with SQL {@code LIKE} ({@code %} for any characters, {@code _} for
-     * a single one), applied to the authorPerson (XCN) value only -- not to institution, role, specialty
-     * or telecom.
+     * a single one). It is applied to the authorPerson (XCN) value only, not to institution, role,
+     * specialty or telecom.
      */
     static boolean matchesAuthors(List<String> authorPersons, List<Author> authors) {
         if (authorPersons == null || authorPersons.isEmpty()) {
@@ -172,8 +172,8 @@ final class Comparators {
 
     /**
      * Evaluates a time range parameter (ITI TF-2: 3.18.4.1.2.3.3): the From value is inclusive, the To value
-     * exclusive. A time value covers the whole period its precision denotes -- creationTime "1981" is the
-     * year 1981 -- and matches if that period overlaps the requested range.
+     * exclusive. A time value covers the whole period its precision denotes, so creationTime "1981" is the
+     * year 1981. It matches if that period overlaps the requested range.
      *
      * @param ignoreIfAbsent whether an entry without the attribute matches nevertheless. ITI-18 demands
      *        this for serviceStartTime and serviceStopTime only (ITI TF-2: 3.18.4.1.2.3.3.1).

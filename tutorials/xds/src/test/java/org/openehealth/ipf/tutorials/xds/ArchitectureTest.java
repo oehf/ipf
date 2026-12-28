@@ -33,8 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Keeps the parts of the tutorial where they belong, by what their compiled classes refer to:
  * <ul>
  *     <li>Only the route builders may use Camel. Each lives next to the service it routes to, and everything
- *     else -- the model, the services, the searches, the store, the authorization -- is plain Java that can
- *     be tested without a Camel context.</li>
+ *     else is plain Java that can be tested without a Camel context. That includes the model, the services,
+ *     the searches, the store and the authorization.</li>
  *     <li>Registry and repository are separate IHE actors, and neither may refer to the other. They only
  *     meet over the wire: the repository registers the metadata of a submission with the registry through
  *     ITI-42, wherever that registry runs.</li>

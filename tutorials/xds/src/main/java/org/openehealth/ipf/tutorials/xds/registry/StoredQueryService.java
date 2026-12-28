@@ -114,9 +114,9 @@ public class StoredQueryService {
         var context = new QueryContext(request, new QueryResponse(SUCCESS), requestor);
         request.getQuery().accept(new Searches(context));
 
-        // Apply the ordering, the policy and the window the consumer asked for, in this order -- a window
-        // into an undefined order can repeat and skip entries -- and before a projection to object
-        // references takes the metadata the policy reads out of the result
+        // Apply the ordering, the policy and the window the consumer asked for, in this order, because a
+        // window into an undefined order can repeat and skip entries. All of this comes before a projection
+        // to object references, which takes the metadata the policy reads out of the result.
         ResultSorter.sort(context);
         resultPager.authorizeAndPage(context);
         if (request.getReturnType() == QueryReturnType.OBJECT_REF) {

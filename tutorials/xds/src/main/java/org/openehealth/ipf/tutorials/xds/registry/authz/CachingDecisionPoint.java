@@ -33,8 +33,8 @@ import java.util.stream.Collectors;
  * once per page.
  * <p>
  * {@code startIndex = 100} means "the hundred-and-first document this requestor may see", and there is no
- * way to find it except to decide the hundred before it -- so over a sequence of pages the cost is
- * quadratic: page <i>k</i> re-decides everything pages 0…<i>k</i>-1 already decided. The prefix still gets
+ * way to find it except to decide the hundred before it. Over a sequence of pages the cost is therefore
+ * quadratic, because page <i>k</i> re-decides everything pages 0…<i>k</i>-1 already decided. The prefix still gets
  * <em>scanned</em> on every page, which is cheap, but it is decided only once, which is the part that
  * costs. The overshoot of the block that filled a window turns from loss into prefetch for the same
  * reason: the next page finds it cached.
@@ -60,9 +60,8 @@ public class CachingDecisionPoint implements AuthorizationDecisionPoint {
 
     /**
      * Unbounded, and node-local, like everything else this tutorial keeps in memory. A deployment wants a
-     * bounded one -- Caffeine, or the Spring cache abstraction that {@code SpringCachePagingProvider}
-     * uses -- and a distributed one has to carry the epoch in the key, since it cannot clear every node
-     * at once.
+     * bounded one, such as Caffeine or the Spring cache abstraction that {@code SpringCachePagingProvider}
+     * uses. A distributed one has to carry the epoch in the key, since it cannot clear every node at once.
      */
     private final Map<String, Boolean> verdicts = new ConcurrentHashMap<>();
 
@@ -70,8 +69,8 @@ public class CachingDecisionPoint implements AuthorizationDecisionPoint {
     private final AtomicLong missCount = new AtomicLong();
 
     /**
-     * Answers from the cache what it can and asks the delegate for the rest -- in one call, so that the
-     * batching the block size was chosen for survives the caching.
+     * Answers from the cache what it can and asks the delegate for the rest. It asks in one call, so that
+     * the batching the block size was chosen for survives the caching.
      */
     @Override
     public Set<String> decide(String requestor, List<? extends XDSMetaClass> entries) {
@@ -102,7 +101,7 @@ public class CachingDecisionPoint implements AuthorizationDecisionPoint {
     }
 
     /**
-     * Discards every cached verdict, which is what a consent change has to do -- the node-local spelling
+     * Discards every cached verdict, which is what a consent change has to do. This is the node-local way
      * of advancing the policy epoch.
      */
     public void invalidate() {

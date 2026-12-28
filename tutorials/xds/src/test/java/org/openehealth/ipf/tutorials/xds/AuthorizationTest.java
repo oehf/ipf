@@ -56,9 +56,9 @@ class AuthorizationTest extends XdsServerTestBase {
     /**
      * The window indexes the <em>authorized</em> set, not the match set, so a page stays full even when
      * entries inside the scanned band are denied. If it indexed the match set, a consumer asking for
-     * twenty would receive however many of those twenty survived enforcement -- and a short page is the
-     * signal a consumer without a total uses to detect the end of the result set, so every page would
-     * look like the last one.
+     * twenty would receive however many of those twenty survived enforcement. A short page is the signal
+     * a consumer without a total uses to detect the end of the result set, so every page would look like
+     * the last one.
      */
     @Test
     void aDeniedBandDoesNotShortenThePage() {
@@ -110,8 +110,8 @@ class AuthorizationTest extends XdsServerTestBase {
 
         assertEquals(20, response.getDocumentEntries().size());
         // the first prefetch is the window and comes up short of it, so the loop reaches for the next
-        // rung of the ladder -- and stops there, far short of the two hundred and forty a registry that
-        // enforced the whole match set would have paid, and would have paid again for the next page
+        // rung of the ladder. It stops there, far short of the two hundred and forty a registry that
+        // enforced the whole match set would have paid, and would have paid again for the next page.
         assertTrue(decisionPoint.getDecisions() <= 100,
                 "decided " + decisionPoint.getDecisions() + " entries of a match set of 240 to fill a page of 20");
         assertTrue(decisionPoint.getDecisions() >= 20, "a page of twenty cannot cost fewer than twenty decisions");
@@ -154,8 +154,8 @@ class AuthorizationTest extends XdsServerTestBase {
     }
 
     /**
-     * Below the threshold deciding the whole match set is cheap regardless, so the total can be reported
-     * -- and it is the size of the authorized set, not of the match set.
+     * Below the threshold deciding the whole match set is cheap regardless, so the total can be reported.
+     * It is the size of the authorized set, not of the match set.
      */
     @Test
     void theTotalBelowTheThresholdCountsAuthorizedEntries() {
@@ -204,9 +204,9 @@ class AuthorizationTest extends XdsServerTestBase {
     }
 
     /**
-     * The GetDocuments call that follows a two-phase query is not pageable -- the requestor names the
-     * UUIDs -- but it is still enforced against the same policy, or the second phase becomes a way
-     * around the first.
+     * The GetDocuments call that follows a two-phase query is not pageable, because the requestor names the
+     * UUIDs. It is still enforced against the same policy, or the second phase becomes a way around the
+     * first.
      */
     @Test
     void theSecondPhaseIsEnforced() {
@@ -224,7 +224,7 @@ class AuthorizationTest extends XdsServerTestBase {
     /**
      * Leaves the decision point as the other tests expect to find it: permitting everything, and with
      * nothing remembered. Replacing the rule is a policy change, and a policy change has to bump the
-     * epoch -- a cache that outlived one would answer from the policy that was in force before it.
+     * epoch. A cache that outlived one would answer from the policy that was in force before it.
      */
     @AfterEach
     void restorePermitAll() {
@@ -238,7 +238,7 @@ class AuthorizationTest extends XdsServerTestBase {
     }
 
     /**
-     * Denies every third document, by the numeric tail of its unique id -- a stand-in for a consent rule
+     * Denies every third document, by the numeric tail of its unique ID. This stands in for a consent rule
      * that has to be evaluated per document.
      */
     private static void denyEveryThird() {
@@ -247,7 +247,7 @@ class AuthorizationTest extends XdsServerTestBase {
 
     /**
      * Installs a rule, and forgets what was decided under the previous one. Changing the policy is
-     * exactly the event the verdict cache has to be told about -- without that, this registry keeps
+     * exactly the event the verdict cache has to be told about. Without that, this registry keeps
      * answering from the consent that was in force before.
      */
     private static void enforce(Predicate<XDSMetaClass> rule) {
@@ -260,8 +260,8 @@ class AuthorizationTest extends XdsServerTestBase {
     }
 
     /**
-     * The unique ids {@link #denyEveryThird()} leaves, in ascending order -- what the authorized set of a
-     * seeded patient looks like.
+     * Returns the unique IDs that {@link #denyEveryThird()} leaves, in ascending order. This is what the
+     * authorized set of a seeded patient looks like.
      */
     private static List<String> permittedUniqueIds(Identifiable patientId) {
         return appContext.getBean("metadataStore", MetadataStore.class).getEntries().stream()

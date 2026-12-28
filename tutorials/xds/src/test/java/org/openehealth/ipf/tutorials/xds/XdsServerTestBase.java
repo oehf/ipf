@@ -170,9 +170,9 @@ public abstract class XdsServerTestBase extends StandardTestContainer {
 
     /**
      * Registers three documents for one patient, each in a submission set and folder of its own, with the
-     * unique ids {@code 2.2.2}, {@code 3.3.3} and {@code 1.1.1} -- behind a prefix of their own, as the
-     * registry takes every unique ID only once; see {@link #withoutPrefix}. The order that is not the
-     * sorted one, so that a test asserting the order cannot pass by accident.
+     * unique IDs {@code 2.2.2}, {@code 3.3.3} and {@code 1.1.1}. The unique IDs get a prefix of their own,
+     * because the registry takes every unique ID only once (see {@link #withoutPrefix}). This order is not
+     * the sorted one, so that a test asserting the order cannot pass by accident.
      *
      * @param customizer changes each document entry before it is registered
      * @return the patient

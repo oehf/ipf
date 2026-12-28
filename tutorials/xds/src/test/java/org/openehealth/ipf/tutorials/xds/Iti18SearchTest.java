@@ -189,7 +189,7 @@ class Iti18SearchTest extends XdsServerTestBase {
     void findDocumentsExcludeQuery() {
         var patientId = registerThreeDocuments(docEntry -> {
             // one of the three gets a class code of its own, so that excluding that code has to leave
-            // exactly the other two -- a filter that drops everything or nothing proves little
+            // exactly the other two. A filter that drops everything or nothing proves little.
             if (docEntry.getUniqueId().equals("2.2.2")) {
                 docEntry.setClassCode(new Code("excludedCode", null, "scheme2"));
             }

@@ -48,8 +48,8 @@ import java.util.function.Function;
  * <p>
  * Results are enforced on every path rather than only on the paged one. Whether a consumer asked for a
  * window must not decide whether policy applies. The lazy fill of {@link AuthorizedPager} is an economy a
- * bounded window makes available, not the enforcement itself. A {@code Get...} query -- the second phase
- * of a two-phase query, where the requestor names the UUIDs it already holds -- has to pass the same
+ * bounded window makes available, not the enforcement itself. A {@code Get...} query is the second phase
+ * of a two-phase query, where the requestor names the UUIDs it already holds. It has to pass the same
  * policy, or the second phase becomes a way around the first.
  * <p>
  * Documents, folders and submission sets are each enforced, because each of them is what a stored query
@@ -76,12 +76,12 @@ public class ResultPager {
      * Match set size at or below which {@code totalResultCount} is still reported.
      * <p>
      * The only honest total over an enforced result set is the size of the <em>authorized</em> set.
-     * Producing it means deciding the entire match set to answer one window -- the cost the lazy fill
-     * exists to avoid, and work thrown away if the consumer never asks for a second page. Reporting the
+     * Producing it means deciding the entire match set to answer one window. That is the cost the lazy
+     * fill exists to avoid, and work thrown away if the consumer never asks for a second page. Reporting the
      * size of the <em>match</em> set instead would be worse than saying nothing: it is not the number the
      * consumer will page to, and the difference between it and what arrives says exactly how many
-     * documents are being withheld. So the total is reported in the one case where it is honest anyway --
-     * a match set small enough that deciding all of it is cheap regardless -- and omitted above it. An
+     * documents are being withheld. So the total is reported in the one case where it is honest anyway,
+     * which is a match set small enough that deciding all of it is cheap regardless, and omitted above it. An
      * absent total is a defined answer; the consumer detects the end of the set by the short page.
      */
     @Getter @Setter
@@ -107,8 +107,8 @@ public class ResultPager {
             return;
         }
 
-        // A pageable query searches for one kind of object -- FindDocuments for documents, FindFolders
-        // for folders, FindSubmissionSets for submission sets -- so the window applies to whichever list
+        // A pageable query searches for one kind of object, such as FindDocuments for documents, FindFolders
+        // for folders and FindSubmissionSets for submission sets. So the window applies to whichever list
         // came back with something in it. Which one it was no longer matters once the result is empty:
         // the rules below read the same for all three.
         var windowed = RESULT_LISTS.stream()
@@ -126,7 +126,7 @@ public class ResultPager {
         var matched = windowed.get(response);
 
         // A start index at or below zero means "from the beginning", and a negative maxResults means
-        // unbounded -- ebRS defaults both attributes and cannot tell absent from zero on arrival.
+        // unbounded. ebRS defaults both attributes and cannot tell absent from zero on arrival.
         var from = Math.max(request.getStartIndex() != null ? request.getStartIndex() : 0, 0);
         var limit = (request.getMaxResults() == null || request.getMaxResults() < 0) ? null : request.getMaxResults();
 
@@ -137,8 +137,8 @@ public class ResultPager {
 
             // A window starting past the end is refused rather than answered with an empty page, which
             // the consumer could not tell apart from a query that simply matched nothing. Offset zero is
-            // exempt: a search with no matches -- or whose every match is denied -- is a legitimate empty
-            // answer, not a window out of range.
+            // exempt, because a search with no matches, or whose every match is denied, is a legitimate
+            // empty answer, not a window out of range.
             if (from > 0 && from >= authorized.size()) {
                 throw new XDSMetaDataException(ValidationMessage.START_INDEX_BEYOND_END, from);
             }
@@ -163,7 +163,7 @@ public class ResultPager {
 
         // The one case that costs a full scan and a full pass of enforcement, and there is nothing
         // cheaper: the registry cannot know the size of the authorized set without producing it. It is
-        // pathological by construction -- a consumer paging in sequence reaches a short page first.
+        // pathological by construction, because a consumer paging in sequence reaches a short page first.
         if (from > 0 && page.getEntries().isEmpty()) {
             throw new XDSMetaDataException(ValidationMessage.START_INDEX_BEYOND_END, from);
         }

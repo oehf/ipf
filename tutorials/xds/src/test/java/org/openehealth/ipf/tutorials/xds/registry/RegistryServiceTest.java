@@ -117,8 +117,8 @@ class RegistryServiceTest {
 
     /**
      * A unique ID identifies one entry across submission sets, folders and document entries, and the
-     * registry takes it only once -- except that a registered document may be submitted again if it is
-     * identical. One that differs gets the more specific error. A rejected submission writes nothing.
+     * registry takes it only once. The exception is a registered document, which may be submitted again if
+     * it is identical. One that differs gets the more specific error. A rejected submission writes nothing.
      */
     @Test
     void uniqueIdsAndEntryUuidsAlreadyInTheRegistryAreRejected() {
@@ -154,7 +154,7 @@ class RegistryServiceTest {
     /**
      * A document submitted again is not registered twice: the second submission refers to the entry the
      * first one registered. The hash compares regardless of case, and the entry UUID it was registered with
-     * may come along -- but not for another patient.
+     * may come along. This does not apply to another patient.
      */
     @Test
     void anIdenticalDocumentSubmittedAgainReusesTheRegisteredEntry() {
@@ -186,7 +186,7 @@ class RegistryServiceTest {
 
     /**
      * Replacing a document deprecates it, and the replacement joins the folders of the replaced document,
-     * whose update time is set -- all of it by the store, when the submission is registered.
+     * whose update time is set. The store does all of this when the submission is registered.
      */
     @Test
     void aReplacementDeprecatesTheOriginalAndJoinsItsFolders() {
